@@ -4,10 +4,11 @@ import { Fragment } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Empty } from "@/components/market";
 import { LocationStep } from "@/components/LocationStep";
+import { NameSign } from "@/components/NameSign";
 import { PushSetup } from "@/components/PushSetup";
 import { ShiftTracker } from "@/components/ShiftTracker";
 import { Flash, type SP } from "@/components/ui";
-import { TRIP_STAGE_LABEL } from "@/lib/labels";
+import { RIDE_KIND_LABEL, TRIP_STAGE_LABEL } from "@/lib/labels";
 import { placeName } from "@/lib/places";
 import { actorCan } from "@/server/authz/context";
 import { getI18n } from "@/server/i18n";
@@ -26,6 +27,14 @@ const NEXT_STEP: Record<string, { step: TripStep; label: string }> = {
   ON_BOARD: { step: "DONE", label: "Fahrt abgeschlossen" },
 };
 
+/** Live-Flugstatus (Landezeit, Verspätung) zur Flugnummer. */
+function flightUrl(flightNumber: string) {
+  return `https://www.flightradar24.com/data/flights/${encodeURIComponent(flightNumber.replace(/\s+/g, "").toLowerCase())}`;
+}
+
+/** Ab dieser Schichtdauer erinnert die App an die Pause (AZG § 11: mehr als 6 Stunden Arbeit, mindestens 30 Minuten Pause). */
+const BREAK_REMINDER_MIN = 5 * 60 + 30;
+
 /** Navigation im Karten-App des Handys (Google Maps öffnet auf iOS und Android die passende App). */
 function navUrl(address: string | null, place: string) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address || place)}`;
@@ -38,6 +47,7 @@ export default async function DriverPage({ searchParams }: { searchParams: SP })
   if (!actorCan(actor, "trips.drive")) redirect("/dashboard");
   const { shift, consentAt, vehicles, trips, lastVehicleId, doneToday, stepTimes } = await driverOverview(actor);
   const now = new Date();
+  const shiftMinutes = shift ? Math.max(0, Math.round((now.getTime() - shift.startedAt.getTime()) / 60_000)) : 0;
   const cur = trips[0];
   const later = trips.slice(1);
 
@@ -51,6 +61,14 @@ export default async function DriverPage({ searchParams }: { searchParams: SP })
         {shift ? (
           <>
             <h2>{t("Schicht läuft seit {time}", { time: f.time(shift.startedAt) })}{shift.vehicle && <span className="muted"> · {shift.vehicle.label}{shift.vehicle.licensePlate ? ` · ${shift.vehicle.licensePlate}` : ""}</span>}</h2>
+            <ul className="day-figures" aria-label={t("Heute")}>
+              <li><strong>{f.minutes(shiftMinutes)}</strong><span>{t("im Dienst")}</span></li>
+              <li><strong>{doneToday.length}</strong><span>{t("erledigt")}</span></li>
+              <li><strong>{trips.filter((x) => sameDay(x.request.pickupAt, now)).length}</strong><span>{t("heute noch")}</span></li>
+            </ul>
+            {shiftMinutes >= BREAK_REMINDER_MIN && (
+              <p className="break-note">{t("Pause einplanen: Bei mehr als 6 Stunden Arbeitszeit sind mindestens 30 Minuten Pause vorgeschrieben (AZG § 11). Abweichungen regelt Ihr Kollektivvertrag.")}</p>
+            )}
             <ShiftTracker
               text={{
                 sharing: t("Standort wird mit Ihrer Disposition geteilt"),
@@ -178,7 +196,7 @@ type Trip = Awaited<ReturnType<typeof driverOverview>>["trips"][number];
 
 /** Fakten zu einer Fahrt, die der Fahrer unterwegs braucht. */
 async function TripFacts({ b }: { b: Trip }) {
-  const { t } = await getI18n();
+  const { t, f } = await getI18n();
   const r = b.request;
   const from = t(placeName(r.pickupPlaceId));
   const to = t(placeName(r.dropoffPlaceId));
@@ -190,7 +208,8 @@ async function TripFacts({ b }: { b: Trip }) {
       <dd><a href={navUrl(r.dropoffAddress, to)} target="_blank" rel="noreferrer">{r.dropoffAddress || to}</a></dd>
       <dt>{t("Fahrgäste")}</dt>
       <dd>{t("{p} Pers. · {l} Gep.", { p: r.passengers, l: r.luggage })}{r.skiEquipment ? ` · ${t("{n} Ski", { n: r.skiEquipment })}` : ""}{r.childSeats ? ` · ${t("{n} Kindersitze", { n: r.childSeats })}` : ""}</dd>
-      {r.flightNumber && <><dt>{t("Flug")}</dt><dd>{r.flightNumber}</dd></>}
+      {r.kind !== "AIRPORT" && <><dt>{t("Art der Fahrt")}</dt><dd>{t(RIDE_KIND_LABEL[r.kind])}</dd></>}
+      {r.flightNumber && <><dt>{t("Flug")}</dt><dd><a href={flightUrl(r.flightNumber)} target="_blank" rel="noreferrer">{r.flightNumber}</a>{r.flightArrivalAt ? ` · ${t("Landung laut Plan {time}", { time: f.time(r.flightArrivalAt) })}` : ""}</dd></>}
       {r.pickupNotes && <><dt>{t("Hinweise")}</dt><dd>{r.pickupNotes}</dd></>}
       {r.requirements && <><dt>{t("Anforderungen")}</dt><dd>{r.requirements}</dd></>}
       {b.vehicle && <><dt>{t("Fahrzeug")}</dt><dd>{b.vehicle.label}</dd></>}
@@ -231,6 +250,7 @@ async function CurrentTrip({ b, stepTimes }: { b: Trip; stepTimes: Partial<Recor
             <span className="badge neutral">{sameDay(r.pickupAt, now) ? (minutes > 0 ? t("in {d}", { d: f.minutes(minutes) }) : t("jetzt")) : f.date(r.pickupAt)}</span>
           </div>
           <p className="trip-route">{from} <span className="muted">→</span> {to}</p>
+          {r.kind !== "AIRPORT" && <p className="flush"><span className="badge neutral">{t(RIDE_KIND_LABEL[r.kind])}</span></p>}
           <p className="muted flush">
             {[r.pickupAddress || from, t("{p} Pers. · {l} Gep.", { p: r.passengers, l: r.luggage }), r.skiEquipment ? t("{n} Ski", { n: r.skiEquipment }) : null, r.flightNumber ? `${t("Flug")} ${r.flightNumber}` : null, b.vehicle?.label].filter(Boolean).join(" · ")}
           </p>
@@ -240,16 +260,27 @@ async function CurrentTrip({ b, stepTimes }: { b: Trip; stepTimes: Partial<Recor
           <p className="now-label">{onBoard ? t("Ziel") : t("Abholung {time}", { time: f.time(r.pickupAt) })}{target.address ? ` · ${target.place}` : ""}</p>
           <p className="now-address">{target.address || target.place}</p>
           <a href={navUrl(target.address, target.place)} target="_blank" rel="noreferrer" className="btn big dark">{t("Navigation öffnen")}</a>
+          {!onBoard && r.flightNumber && (
+            <a href={flightUrl(r.flightNumber)} target="_blank" rel="noreferrer" className="flight-link">
+              {t("Flug {n}", { n: r.flightNumber })}{r.flightArrivalAt ? ` · ${t("Landung laut Plan {time}", { time: f.time(r.flightArrivalAt) })}` : ""} · <strong>{t("Live-Status prüfen")}</strong>
+            </a>
+          )}
           {!onBoard && r.passengersContact.map((p) => (
             <div key={p.id} className="now-person">
               <span><strong>{p.name}</strong><span className="price-note">{t("{p} Pers. · {l} Gep.", { p: r.passengers, l: r.luggage })}{r.skiEquipment ? ` · ${t("{n} Ski", { n: r.skiEquipment })}` : ""}</span></span>
               {p.phone && <a href={`tel:${p.phone}`} className="btn secondary">{t("Anrufen")}</a>}
             </div>
           ))}
+          {stage === "AT_PICKUP" && r.passengersContact[0] && (
+            <NameSign
+              name={r.passengersContact[0].name}
+              from={b.requesterOrg.name}
+              text={{ show: t("Namensschild zeigen"), close: t("Schließen"), hint: t("Bildschirm zum Fahrgast drehen. Antippen zum Schließen.") }}
+            />
+          )}
           {!onBoard && (
             <dl className="kv trip-facts">
               {r.pickupNotes && <><dt>{t("Hinweise")}</dt><dd>{r.pickupNotes}</dd></>}
-              {r.flightNumber && <><dt>{t("Flug")}</dt><dd>{r.flightNumber}</dd></>}
               <dt>{t("Ziel")}</dt><dd>{r.dropoffAddress || to}</dd>
               <dt>{t("Auftrag")}</dt><dd>{referenceOf(r.number)} · {b.requesterOrg.name}{b.requesterOrg.phone && <> · <a href={`tel:${b.requesterOrg.phone}`}>{b.requesterOrg.phone}</a></>}</dd>
             </dl>

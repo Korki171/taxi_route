@@ -11,6 +11,7 @@ import {
   CAPABILITY_LABEL,
   ORG_STATUS_LABEL,
   ORG_TYPE_LABEL,
+  RIDE_KIND_LABEL,
   VERIFICATION_LABEL,
   overallVerification,
 } from "@/lib/labels";
@@ -19,6 +20,7 @@ import { decide, type Permission } from "@/server/authz/permissions";
 import { authzInput } from "@/server/authz/context";
 import { getI18n } from "@/server/i18n";
 import { listBookings, listIncomingQuotes, listInvitations, listOwnRequests, searchBoard } from "@/server/services/marketplace";
+import { listOpenTenders } from "@/server/services/tenders";
 import { requireOrgActor } from "@/server/web";
 
 const FEATURES: { permission: Permission; label: string }[] = [
@@ -32,12 +34,17 @@ const FEATURES: { permission: Permission; label: string }[] = [
 
 type Figure = { n: number; label: string; href: string; hot?: boolean };
 
+/** Kalendertag in Wien als Schlüssel (JJJJ-MM-TT). */
+const dayKey = (x: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(x);
+/** Monate, in denen in Tirol kaum Skitransfers laufen (Nebensaison). */
+const OFF_SEASON_MONTHS = [4, 5, 6, 9, 10, 11];
+
 export default async function Dashboard({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const actor = await requireOrgActor();
   // Fahrer brauchen keine Unternehmensübersicht, nur ihre Fahrten.
   if (actor.org.role === "DRIVER") redirect("/fahrer");
-  const { t, f } = await getI18n();
+  const { t, f, locale } = await getI18n();
   const org = await db.organization.findUniqueOrThrow({
     where: { id: actor.org.id },
     include: {
@@ -54,12 +61,13 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
   // Reine Auftraggeber (Reisebüros) bekommen die Transferübersicht statt der Börsenansicht.
   const agencyMode = canRequest && !canMarket;
 
-  const [market, invitations, incoming, ownOpen, upcoming] = await Promise.all([
+  const [market, invitations, incoming, ownOpen, upcoming, tenders] = await Promise.all([
     canMarket ? searchBoard(actor, {}) : null,
     canMarket ? listInvitations(actor) : null,
     actorCan(actor, "bookings.manage") ? listIncomingQuotes(actor) : null,
     canRequest ? listOwnRequests(actor, ["OPEN"]) : null,
     actorCan(actor, "org.read") ? listBookings(actor, "both", ["CONFIRMED", "IN_PROGRESS"]) : [],
+    canMarket ? listOpenTenders(actor) : null,
   ]);
 
   // Zahlen im Navy-Feld: jede führt zur Ansicht, in der man sie abarbeitet.
@@ -84,6 +92,26 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
       note: `${t("{org} bietet {price}", { org: q.providerOrg.name, price: f.money(q.amountCents) })} · ${f.dateTime(q.request.pickupAt)}`,
     })),
   ].sort((x, y) => x.at.getTime() - y.at.getTime());
+  // Wochenplan: Fahrten der nächsten 7 Tage je Tag, getrennt nach selbst gefahren und abgegeben
+  const now = new Date();
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(now.getTime() + i * 86_400_000);
+    const key = dayKey(day);
+    const rides = upcoming.filter((b) => dayKey(b.request.pickupAt) === key);
+    return {
+      key,
+      label: i === 0 ? t("Heute") : i === 1 ? t("Morgen") : new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-AT", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Vienna" }).format(day),
+      own: rides.filter((b) => b.providerOrgId === actor.org.id).length,
+      handedOff: rides.filter((b) => b.providerOrgId !== actor.org.id).length,
+    };
+  });
+  const weekMax = Math.max(1, ...week.map((w) => w.own + w.handedOff));
+  // Ganzjahresgeschäft: offene Aufträge außerhalb der Flughafentransfers und Saisonausschreibungen
+  const kindCounts = Object.keys(RIDE_KIND_LABEL)
+    .filter((k) => k !== "AIRPORT")
+    .map((k) => ({ kind: k, n: (market ?? []).filter((r) => r.kind === k).length }))
+    .filter((x) => x.n > 0);
+  const offSeason = OFF_SEASON_MONTHS.includes(Number(new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Europe/Vienna" }).format(now)));
   const blocked = FEATURES.map((x) => ({ ...x, ...decide(input, x.permission) })).filter((x) => !x.allowed);
   const allClear = blocked.length === 0 && org.capabilities.every((c) => c.status === "VERIFIED");
 
@@ -171,6 +199,62 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
                   </tbody>
                 </table>
               )}
+            </section>
+          )}
+
+          {(canMarket || canRequest) && (
+            <section className="card">
+              <div className="head-row">
+                <h2>{t("Wochenplan")}</h2>
+                {actorCan(actor, "capacity.publish") && <Link href="/flotte#fahrt">{t("Freies Fahrzeug anbieten")}</Link>}
+              </div>
+              <ol className="week" aria-label={t("Fahrten der nächsten 7 Tage")}>
+                {week.map((w) => (
+                  <li key={w.key} className={w.own + w.handedOff === 0 ? "free-day" : undefined}>
+                    <span className="week-day">{w.label}</span>
+                    <span className="week-bar" aria-hidden="true">
+                      <span className="own" style={{ width: `${(w.own / weekMax) * 100}%` }} />
+                      <span className="handed" style={{ width: `${(w.handedOff / weekMax) * 100}%` }} />
+                    </span>
+                    <span className="week-n">
+                      {w.own + w.handedOff === 0
+                        ? t("frei")
+                        : [w.own ? t("{n} selbst", { n: w.own }) : null, w.handedOff ? t("{n} abgegeben", { n: w.handedOff }) : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <p className="price-note">{t("Freie Tage füllen: Rückfahrt oder freies Fahrzeug anbieten, Partner sehen es sofort.")}</p>
+            </section>
+          )}
+
+          {(canMarket || canRequest) && (
+            <section className="card">
+              <h2>{t("Aufträge das ganze Jahr")}</h2>
+              <p className="flush">
+                {offSeason
+                  ? t("Nebensaison: Jetzt laufen vor allem Ausflüge, Firmen- und Eventfahrten, Hochzeiten sowie Schul- und Vereinsfahrten. Stellen Sie solche Fahrten ein oder übernehmen Sie sie von Kollegen.")
+                  : t("Neben den Flughafentransfers laufen Ausflüge, Firmen- und Eventfahrten, Hochzeiten sowie Schul- und Vereinsfahrten über die Börse.")}
+              </p>
+              {canMarket && (
+                <ul className="steps gap-top">
+                  {kindCounts.map((x) => (
+                    <li key={x.kind}>
+                      <span>{t(RIDE_KIND_LABEL[x.kind as keyof typeof RIDE_KIND_LABEL])}</span>
+                      <Link href={`/boerse?view=markt&kind=${x.kind}`}>{x.n === 1 ? t("1 offener Auftrag") : t("{n} offene Aufträge", { n: x.n })}</Link>
+                    </li>
+                  ))}
+                  <li>
+                    <span>{t("Saison- und Gruppentransfers (Ausschreibungen)")}</span>
+                    <Link href="/boerse?view=ausschreibungen">{tenders && tenders.length > 0 ? t("{n} offen", { n: tenders.length }) : t("Ansehen")}</Link>
+                  </li>
+                </ul>
+              )}
+              <div className="inline gap-top">
+                {canRequest && <Link href="/boerse/neu?kind=EXCURSION" className="btn secondary">{t("Ausflug einstellen")}</Link>}
+                {canRequest && <Link href="/boerse/neu?kind=EVENT" className="btn secondary">{t("Eventfahrt einstellen")}</Link>}
+                {canRequest && <Link href="/boerse/ausschreibung/neu" className="btn secondary">{t("Saisonvertrag ausschreiben")}</Link>}
+              </div>
             </section>
           )}
 

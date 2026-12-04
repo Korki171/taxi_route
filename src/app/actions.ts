@@ -333,7 +333,7 @@ export async function createTransferRequestAction(fd: FormData) {
     const byPlane = str(fd, "byPlane") === "yes";
     const req = await createTransferRequest(await getActor(), {
       ...formObject(fd, [
-        "pickupPlaceId", "dropoffPlaceId", "pickupAddress", "dropoffAddress", "pickupWindowMinutes", "passengers",
+        "kind", "pickupPlaceId", "dropoffPlaceId", "pickupAddress", "dropoffAddress", "pickupWindowMinutes", "passengers",
         "luggage", "skiEquipment", "specialLuggage", "vehicleCategory", "childSeats", "requirements",
         "pickupNotes", "priceMode", "handoffSharePercent", "bookingTerms", "cancellationTerms", "clientReference", "passengerName", "passengerPhone",
       ]),

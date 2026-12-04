@@ -7,6 +7,7 @@ import { PlaceSelect, ProviderPicker, VehicleSelect } from "@/components/market"
 import { Flash, type SP } from "@/components/ui";
 import { RouteGuide } from "@/components/RouteGuide";
 import { HANDOFF_SHARE_OPTIONS } from "@/lib/handoff";
+import { RIDE_KIND_LABEL } from "@/lib/labels";
 import { actorCan } from "@/server/authz/context";
 import { listProviderDirectory } from "@/server/services/marketplace";
 import { requireOrgActor } from "@/server/web";
@@ -32,6 +33,12 @@ export default async function NewRequestPage({ searchParams }: { searchParams: S
       <Flash searchParams={sp} />
       <form action={createTransferRequestAction} className="stack order-form">
         <section className="card stack">
+          <label>{t("Art der Fahrt")}
+            <select name="kind" defaultValue={sp.kind && sp.kind in RIDE_KIND_LABEL ? sp.kind : "AIRPORT"}>
+              {Object.entries(RIDE_KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+            </select>
+            <span className="price-note">{t("Auch außerhalb der Wintersaison: Ausflüge, Firmenfahrten, Hochzeiten, Schul- und Vereinsfahrten.")}</span>
+          </label>
           <div className="fields">
             <label>{t("Von")}<PlaceSelect name="pickupPlaceId" required defaultValue={sp.from} /></label>
             <label>{t("Nach")}<PlaceSelect name="dropoffPlaceId" required defaultValue={sp.to} /></label>

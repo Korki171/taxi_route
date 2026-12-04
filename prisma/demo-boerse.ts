@@ -145,6 +145,24 @@ async function main() {
     priceMode: "FIXED", priceCents: 21000, passengerName: "Fr. Moser",
   });
 
+  // Fahrten außerhalb der Flughafentransfers: tragen die Börse durch die Nebensaison
+  await createTransferRequest(ziller, {
+    kind: "EXCURSION", pickupPlaceId: "mayrhofen", dropoffPlaceId: "innsbruck", pickupAt: at(3, "09:00"), passengers: 14, luggage: 0,
+    vehicleCategory: "MINIBUS", priceMode: "FIXED", priceCents: 36000, handoffSharePercent: 5, requirements: "Rückfahrt 17:30 ab Innsbruck Altstadt", passengerName: "Seniorenbund Zell",
+  });
+  await createTransferRequest(reise, {
+    kind: "EVENT", pickupPlaceId: "innsbruck", dropoffPlaceId: "seefeld", pickupAt: at(4, "17:30"), passengers: 8, luggage: 0,
+    vehicleCategory: "VAN", priceMode: "NEGOTIABLE", priceCents: 24000, requirements: "Weihnachtsfeier, Rückfahrt gegen 23:30", passengerName: "Team Weihnachtsfeier", ...terms,
+  });
+  await createTransferRequest(oetztal, {
+    kind: "CELEBRATION", pickupPlaceId: "soelden", dropoffPlaceId: "innsbruck", pickupAt: at(6, "11:00"), passengers: 4, luggage: 2,
+    vehicleCategory: "LUXURY", priceMode: "FIXED", priceCents: 22000, requirements: "Hochzeitsauto, dunkles Fahrzeug", passengerName: "Brautpaar Gruber",
+  });
+  await createTransferRequest(kitzLimo, {
+    kind: "SCHOOL", pickupPlaceId: "kitzbuehel", dropoffPlaceId: "woergl", pickupAt: at(2, "07:15"), passengers: 7, luggage: 7,
+    vehicleCategory: "VAN", priceMode: "FIXED", priceCents: 9000, requirements: "Fußballverein U14, Sporttaschen", passengerName: "SC Kitzbühel U14",
+  });
+
   // Eigener Auftrag von Alpen Taxi mit eingegangenen Angeboten
   const own = await createTransferRequest(alpen, {
     pickupPlaceId: "innsbruck", dropoffPlaceId: "zrh", pickupAddress: "Museumstraße 5, 6020 Innsbruck", pickupAt: at(5, "07:00"),

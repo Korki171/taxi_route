@@ -30,6 +30,7 @@ export const MAX_INVITATIONS = 20;
 // Validierung
 // ---------------------------------------------------------------------------
 
+const rideKind = z.enum(["AIRPORT", "EXCURSION", "EVENT", "CELEBRATION", "SCHOOL", "OTHER"]);
 const vehicleCategory = z.enum(["SEDAN", "ESTATE", "MINIVAN", "VAN", "MINIBUS", "BUS", "LUXURY", "WHEELCHAIR"]);
 const optText = (max: number) => z.string().trim().max(max).optional().transform((v) => v || undefined);
 const optInt = (max: number) =>
@@ -38,6 +39,8 @@ const optDate = z.preprocess((v) => (v === "" || v == null ? undefined : v), z.c
 
 export const transferRequestSchema = z
   .object({
+    /** Art der Fahrt (Standard: Flughafen/Bahnhof) */
+    kind: z.preprocess((v) => (v === "" || v == null ? "AIRPORT" : v), rideKind),
     pickupPlaceId: z.string().refine(isPlaceId, "Unbekannter Abholort"),
     dropoffPlaceId: z.string().refine(isPlaceId, "Unbekannter Zielort"),
     pickupAddress: optText(200),
@@ -97,6 +100,7 @@ const marketSelect = {
   id: true,
   number: true,
   status: true,
+  kind: true,
   pickupPlaceId: true,
   dropoffPlaceId: true,
   pickupAt: true,
@@ -185,6 +189,7 @@ export async function createTransferRequest(actor: Actor | null, input: unknown)
       data: {
         requesterOrgId: actor.org.id,
         createdById: actor.userId,
+        kind: d.kind,
         pickupPlaceId: d.pickupPlaceId,
         dropoffPlaceId: d.dropoffPlaceId,
         pickupAddress: d.pickupAddress,
@@ -355,6 +360,7 @@ export const boardFilterSchema = z.object({
   maxPrice: optInt(10_000_00),
   minPrice: optInt(10_000_00),
   priceMode: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["FIXED", "NEGOTIABLE"]).optional()),
+  kind: z.preprocess((v) => (v === "" ? undefined : v), rideKind.optional()),
   newOnly: z.preprocess((v) => v === "1" || v === true, z.boolean()).optional(),
 });
 export type BoardFilter = z.infer<typeof boardFilterSchema>;
@@ -397,6 +403,7 @@ export async function searchBoard(actor: Actor | null, rawFilter: unknown = {}) 
   if (f.minPrice != null) and.push({ priceCents: { gte: f.minPrice } });
   if (f.maxPrice != null) and.push({ priceCents: { lte: f.maxPrice } });
   if (f.priceMode) and.push({ priceMode: f.priceMode });
+  if (f.kind) and.push({ kind: f.kind });
   if (f.newOnly) and.push({ createdAt: { gte: new Date(now.getTime() - 24 * 3600_000) } });
 
   const rows = await db.transferRequest.findMany({

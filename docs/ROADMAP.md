@@ -77,6 +77,14 @@ Bewusst nicht gebaut: KI-Assistent (verworfen), Schnittstelle zu Dispo-Software,
 **Danach:** keine neuen Funktionen, sondern Oberfläche. Die Fahrer-App soll schön und übersichtlich sein, und
 Taxibetriebe sollen in der Web-App so wenig wie möglich ausfüllen müssen (siehe Punkt 3 oben).
 
+## Ganzjahresnutzung (Dezember 2026)
+
+Damit die Börse nicht nur im Winter gebraucht wird: Jeder Auftrag hat eine **Art der Fahrt** (Flughafen/Bahnhof,
+Ausflug/Wandershuttle, Firmen-/Eventfahrt, Hochzeit/Feier, Schule/Verein, Sonstige). Die Börse hat dafür
+Schnellfilter, das Dashboard zeigt offene Ganzjahresaufträge und Ausschreibungen sowie einen **Wochenplan** mit
+freien Tagen. In der Fahrer-App: Tageszahlen in der Schichtleiste, Pausenhinweis ab 5,5 Stunden (AZG § 11),
+Link zum Live-Flugstatus und ein **digitales Namensschild** für die Abholung.
+
 ## Später (nach dem Pilot, wenn die Zahlen stimmen)
 
 - Online-Zahlung (Stripe; bisher Rechnung)

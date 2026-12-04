@@ -4,6 +4,7 @@ import type {
   MemberRole,
   OrganizationStatus,
   OrganizationType,
+  RideKind,
   VehicleCategory,
   VerificationStatus,
 } from "@prisma/client";
@@ -54,6 +55,16 @@ export const TRIP_STAGE_LABEL: Record<string, string> = {
   TO_PICKUP: "Auf dem Weg zur Abholung",
   AT_PICKUP: "Am Abholort",
   ON_BOARD: "Fahrgast an Bord",
+};
+
+/** Art der Fahrt. Reihenfolge = Reihenfolge im Formular und in den Filtern. */
+export const RIDE_KIND_LABEL: Record<RideKind, string> = {
+  AIRPORT: "Flughafen / Bahnhof",
+  EXCURSION: "Ausflug / Wandershuttle",
+  EVENT: "Firmen- / Eventfahrt",
+  CELEBRATION: "Hochzeit / Feier",
+  SCHOOL: "Schule / Verein",
+  OTHER: "Sonstige Fahrt",
 };
 
 export const VEHICLE_LABEL: Record<VehicleCategory, string> = {

@@ -14,6 +14,7 @@ import {
   TRIP_STAGE_LABEL,
   QUOTE_STATUS_LABEL,
   TRANSFER_STATUS_LABEL,
+  RIDE_KIND_LABEL,
   VEHICLE_LABEL,
   priceStateLabel,
 } from "@/lib/labels";
@@ -169,6 +170,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         <section className="card">
           <h2>{t("Leistung")}</h2>
           <dl className="kv">
+            <dt>{t("Art der Fahrt")}</dt><dd>{t(RIDE_KIND_LABEL[r.kind])}</dd>
             <dt>{t("Fahrgäste")}</dt><dd><Load passengers={r.passengers} luggage={r.luggage} ski={r.skiEquipment} /></dd>
             <dt>{t("Fahrzeug")}</dt><dd>{r.vehicleCategory ? t(VEHICLE_LABEL[r.vehicleCategory]) : t("beliebig, passend zur Gruppe")}</dd>
             {r.childSeats > 0 && <><dt>{t("Kindersitze")}</dt><dd>{r.childSeats}</dd></>}

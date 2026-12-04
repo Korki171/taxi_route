@@ -387,6 +387,16 @@ model AuditEvent {
 // ---------------------------------------------------------------------------
 
 /// Festpreis: direkt übernehmbar. Verhandelbar: Unternehmen geben Angebote ab.
+/// Art der Fahrt. AIRPORT ist der Winter-Kern (Flughafen/Bahnhof ↔ Skiort), die anderen tragen die Börse durchs Jahr.
+enum RideKind {
+  AIRPORT
+  EXCURSION
+  EVENT
+  CELEBRATION
+  SCHOOL
+  OTHER
+}
+
 enum PriceMode {
   FIXED
   NEGOTIABLE
@@ -480,6 +490,8 @@ model TransferRequest {
   createdById    String
   status         TransferStatus @default(OPEN)
 
+  /// Art der Fahrt: Flughafen-/Bahnhofstransfer oder Fahrten, die das ganze Jahr anfallen (Ausflug, Event, Feier, Schule/Verein)
+  kind                RideKind @default(AIRPORT)
   pickupPlaceId       String
   dropoffPlaceId      String
   /// Genaue Adressen: nur für Auftraggeber und ausführendes Unternehmen sichtbar

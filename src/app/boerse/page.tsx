@@ -14,6 +14,7 @@ import {
   QUOTE_STATUS_LABEL,
   TENDER_STATUS_LABEL,
   TRANSFER_STATUS_LABEL,
+  RIDE_KIND_LABEL,
   VEHICLE_LABEL,
 } from "@/lib/labels";
 import { formatCents } from "@/lib/money";
@@ -62,7 +63,7 @@ const GROUPS: { id: string; label: string; views: string[] }[] = [
 /** Chips: „Neue Aufträge“ ist ein Filter (Schalter im Filter), kein eigener Knopf. */
 const CHIP_HIDDEN = new Set(["neu"]);
 
-const FILTER_KEYS = ["from", "to", "radiusKm", "nearMe", "fromRegion", "toRegion", "country", "dateFrom", "dateTo", "vehicleCategory", "minPassengers", "maxPassengers", "maxPrice", "priceMode", "newOnly"];
+const FILTER_KEYS = ["from", "to", "radiusKm", "nearMe", "fromRegion", "toRegion", "country", "dateFrom", "dateTo", "vehicleCategory", "minPassengers", "maxPassengers", "maxPrice", "priceMode", "kind", "newOnly"];
 
 async function PriceCell({ mode, cents, share = 0 }: { mode: "FIXED" | "NEGOTIABLE"; cents: number | null; share?: number }) {
   const { t, f } = await getI18n();
@@ -155,14 +156,25 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
       });
     }
   }
+  // Fahrtarten als Schnellwahl: zeigt, dass die Börse nicht nur im Winter Flughafenfahrten hat
+  const kindHref = (kind?: string) => `/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(FILTER_KEYS.filter((k) => k !== "kind" && sp[k]).map((k) => [k, sp[k]!])), ...(kind ? { kind } : {}) }).toString()}`;
   return (
     <>
+      {(rows.length > 0 || active) && (
+        <nav className="chips kinds" aria-label={t("Fahrtart")}>
+          <Link href={kindHref()} aria-current={!sp.kind ? "page" : undefined}>{t("Alle Fahrten")}</Link>
+          {Object.entries(RIDE_KIND_LABEL).map(([k, v]) => (
+            <Link key={k} href={kindHref(k)} aria-current={sp.kind === k ? "page" : undefined}>{t(v)}</Link>
+          ))}
+        </nav>
+      )}
       {(rows.length > 0 || active) && <form className="card filters" method="get" aria-label={t("Filter")}>
+        {sp.kind && <input type="hidden" name="kind" value={sp.kind} />}
         <input type="hidden" name="view" value="markt" />
         <label>{t("Von")}<PlaceSelect name="from" defaultValue={sp.from} emptyLabel={t("Alle Orte")} /></label>
         <label>{t("Nach")}<PlaceSelect name="to" defaultValue={sp.to} emptyLabel={t("Alle Orte")} /></label>
         <label>{t("Ab Datum")}<input type="date" name="dateFrom" defaultValue={sp.dateFrom} /></label>
-        <input type="checkbox" id="more-filters" className="more-check" defaultChecked={FILTER_KEYS.some((k) => !["from", "to", "dateFrom"].includes(k) && sp[k])} />
+        <input type="checkbox" id="more-filters" className="more-check" defaultChecked={FILTER_KEYS.some((k) => !["from", "to", "dateFrom", "kind"].includes(k) && sp[k])} />
         <label htmlFor="more-filters" className="more-toggle">{t("Mehr Filter")}</label>
         <div className="more">
         <label>{t("Umkreis um „Von“")}
@@ -248,7 +260,7 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
                   return (
                     <tr key={r.id}>
                       <td className="nowrap">{f.dateTime(r.pickupAt)}{r.pickupWindowMinutes ? <span className="price-note">± {r.pickupWindowMinutes} min</span> : null}</td>
-                      <td><Route from={r.pickupPlaceId} to={r.dropoffPlaceId} href={`/boerse/auftrag/${r.id}`} /><span className="price-note">{t("ca. {n}", { n: f.minutes(r.estimatedMinutes) })}{r.flightNumber ? ` · ${t("Flug")} ${r.flightNumber}` : ""}</span></td>
+                      <td><Route from={r.pickupPlaceId} to={r.dropoffPlaceId} href={`/boerse/auftrag/${r.id}`} /><span className="price-note">{r.kind !== "AIRPORT" ? `${t(RIDE_KIND_LABEL[r.kind])} · ` : ""}{t("ca. {n}", { n: f.minutes(r.estimatedMinutes) })}{r.flightNumber ? ` · ${t("Flug")} ${r.flightNumber}` : ""}</span></td>
                       <td data-label={t("Fahrgäste")}><Load passengers={r.passengers} luggage={r.luggage} ski={r.skiEquipment} /></td>
                       <td data-label={t("Fahrzeug")}>{r.vehicleCategory ? t(VEHICLE_LABEL[r.vehicleCategory]) : <span className="muted">{t("beliebig")}</span>}</td>
                       <td data-label={t("Auftraggeber")} className="org-cell">{r.requesterOrg.name}<span className="price-note">{r.requesterOrg.city} · {t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</span><Stars rating={stars.get(r.requesterOrg.id)} /></td>
