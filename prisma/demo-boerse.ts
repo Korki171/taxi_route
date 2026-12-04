@@ -81,7 +81,7 @@ async function main() {
   const caravelle = await createVehicle(alpen, { label: "VW Caravelle", category: "VAN", licensePlate: "I-AT 103", seats: 8, luggage: 8, skiCapacity: 8 });
   const sprinter = await createVehicle(ziller, { label: "Sprinter 8+1", category: "VAN", seats: 8, luggage: 10, skiCapacity: 8 });
 
-  const terms = { bookingTerms: "Wartezeit am Flughafen bis 60 Minuten nach Landung inklusive", freeCancelHours: 24, lateCancelPercent: 50 };
+  const terms = { bookingTerms: "Wartezeit am Flughafen bis 60 Minuten nach Landung inklusive", cancellationTerms: "Kostenlos bis 24 Stunden vor Abholung, danach 50 % des Fahrpreises. No-Show: voller Fahrpreis." };
 
   // Reisebüro → Taxi (Szenario B)
   const r1 = await createTransferRequest(reise, {
@@ -143,6 +143,24 @@ async function main() {
   await createTransferRequest(kitzLimo, {
     pickupPlaceId: "muc", dropoffPlaceId: "hall", pickupAt: at(1, "19:30"), passengers: 2, luggage: 2,
     priceMode: "FIXED", priceCents: 21000, passengerName: "Fr. Moser",
+  });
+
+  // Fahrten außerhalb der Flughafentransfers: tragen die Börse durch die Nebensaison
+  await createTransferRequest(ziller, {
+    kind: "EXCURSION", pickupPlaceId: "mayrhofen", dropoffPlaceId: "innsbruck", pickupAt: at(3, "09:00"), passengers: 14, luggage: 0,
+    vehicleCategory: "MINIBUS", priceMode: "FIXED", priceCents: 36000, handoffSharePercent: 5, requirements: "Rückfahrt 17:30 ab Innsbruck Altstadt", passengerName: "Seniorenbund Zell",
+  });
+  await createTransferRequest(reise, {
+    kind: "EVENT", pickupPlaceId: "innsbruck", dropoffPlaceId: "seefeld", pickupAt: at(4, "17:30"), passengers: 8, luggage: 0,
+    vehicleCategory: "VAN", priceMode: "NEGOTIABLE", priceCents: 24000, requirements: "Weihnachtsfeier, Rückfahrt gegen 23:30", passengerName: "Team Weihnachtsfeier", ...terms,
+  });
+  await createTransferRequest(oetztal, {
+    kind: "CELEBRATION", pickupPlaceId: "soelden", dropoffPlaceId: "innsbruck", pickupAt: at(6, "11:00"), passengers: 4, luggage: 2,
+    vehicleCategory: "LUXURY", priceMode: "FIXED", priceCents: 22000, requirements: "Hochzeitsauto, dunkles Fahrzeug", passengerName: "Brautpaar Gruber",
+  });
+  await createTransferRequest(kitzLimo, {
+    kind: "SCHOOL", pickupPlaceId: "kitzbuehel", dropoffPlaceId: "woergl", pickupAt: at(2, "07:15"), passengers: 7, luggage: 7,
+    vehicleCategory: "VAN", priceMode: "FIXED", priceCents: 9000, requirements: "Fußballverein U14, Sporttaschen", passengerName: "SC Kitzbühel U14",
   });
 
   // Eigener Auftrag von Alpen Taxi mit eingegangenen Angeboten
@@ -229,7 +247,7 @@ function trail(points: [number, number][], minutes: number, speed = 25) {
 }
 
 /** Live-Karte: drei Fahrer von Alpen Taxi in der Schicht, mit laufenden und anstehenden Fahrten. */
-async function liveFleetDemo(alpen: OrgActor, reise: OrgActor, v: { vClass: string; superb: string; caravelle: string }, terms: Record<string, string | number>) {
+async function liveFleetDemo(alpen: OrgActor, reise: OrgActor, v: { vClass: string; superb: string; caravelle: string }, terms: Record<string, string>) {
   const stefan = await driver(alpen, "Stefan Mair", "fahrer@demo.test");
   const martina = await driver(alpen, "Martina Kofler", "fahrer2@demo.test");
   const ali = await driver(alpen, "Ali Yilmaz", "fahrer3@demo.test");

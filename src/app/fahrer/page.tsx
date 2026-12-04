@@ -4,10 +4,11 @@ import { Fragment } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Empty } from "@/components/market";
 import { LocationStep } from "@/components/LocationStep";
+import { NameSign } from "@/components/NameSign";
 import { PushSetup } from "@/components/PushSetup";
 import { ShiftTracker } from "@/components/ShiftTracker";
 import { Flash, type SP } from "@/components/ui";
-import { TRIP_STAGE_LABEL } from "@/lib/labels";
+import { RIDE_KIND_LABEL, TRIP_STAGE_LABEL } from "@/lib/labels";
 import { placeName } from "@/lib/places";
 import { actorCan } from "@/server/authz/context";
 import { getI18n } from "@/server/i18n";
@@ -26,6 +27,14 @@ const NEXT_STEP: Record<string, { step: TripStep; label: string }> = {
   ON_BOARD: { step: "DONE", label: "Fahrt abgeschlossen" },
 };
 
+/** Live-Flugstatus (Landezeit, Verspätung) zur Flugnummer. */
+function flightUrl(flightNumber: string) {
+  return `https://www.flightradar24.com/data/flights/${encodeURIComponent(flightNumber.replace(/\s+/g, "").toLowerCase())}`;
+}
+
+/** Ab dieser Schichtdauer erinnert die App an die Pause (AZG § 11: mehr als 6 Stunden Arbeit, mindestens 30 Minuten Pause). */
+const BREAK_REMINDER_MIN = 5 * 60 + 30;
+
 /** Navigation im Karten-App des Handys (Google Maps öffnet auf iOS und Android die passende App). */
 function navUrl(address: string | null, place: string) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address || place)}`;
@@ -36,25 +45,30 @@ export default async function DriverPage({ searchParams }: { searchParams: SP })
   const sp = await searchParams;
   const actor = await requireOrgActor();
   if (!actorCan(actor, "trips.drive")) redirect("/dashboard");
-  const { shift, consentAt, vehicles, trips, lastVehicleId } = await driverOverview(actor);
+  const { shift, consentAt, vehicles, trips, lastVehicleId, doneToday, stepTimes } = await driverOverview(actor);
+  const now = new Date();
+  const shiftMinutes = shift ? Math.max(0, Math.round((now.getTime() - shift.startedAt.getTime()) / 60_000)) : 0;
+  const cur = trips[0];
+  const later = trips.slice(1);
 
   return (
     <AppShell actor={actor} narrow path="/fahrer">
       <h1>{t("Meine Fahrten")}</h1>
-      <p className="sub">{t("Ihre zugewiesenen Fahrten. Während der Schicht sieht Ihre Disposition, wo Sie gerade sind.")}</p>
       <Flash searchParams={sp} />
       {consentAt && <PushSetup banner driver />}
 
-      <section className="card shift">
+      <section className={shift ? "shift-bar" : "card shift"}>
         {shift ? (
           <>
-            <div className="head-row">
-              <h2>{t("Schicht läuft seit {time}", { time: f.time(shift.startedAt) })}</h2>
-              <form action={endShiftAction}>
-                <button type="submit" className="secondary">{t("Schicht beenden")}</button>
-              </form>
-            </div>
-            {shift.vehicle && <p className="muted">{t("Fahrzeug")}: {shift.vehicle.label}{shift.vehicle.licensePlate ? ` · ${shift.vehicle.licensePlate}` : ""}</p>}
+            <h2>{t("Schicht läuft seit {time}", { time: f.time(shift.startedAt) })}{shift.vehicle && <span className="muted"> · {shift.vehicle.label}{shift.vehicle.licensePlate ? ` · ${shift.vehicle.licensePlate}` : ""}</span>}</h2>
+            <ul className="day-figures" aria-label={t("Heute")}>
+              <li><strong>{f.minutes(shiftMinutes)}</strong><span>{t("im Dienst")}</span></li>
+              <li><strong>{doneToday.length}</strong><span>{t("erledigt")}</span></li>
+              <li><strong>{trips.filter((x) => sameDay(x.request.pickupAt, now)).length}</strong><span>{t("heute noch")}</span></li>
+            </ul>
+            {shiftMinutes >= BREAK_REMINDER_MIN && (
+              <p className="break-note">{t("Pause einplanen: Bei mehr als 6 Stunden Arbeitszeit sind mindestens 30 Minuten Pause vorgeschrieben (AZG § 11). Abweichungen regelt Ihr Kollektivvertrag.")}</p>
+            )}
             <ShiftTracker
               text={{
                 sharing: t("Standort wird mit Ihrer Disposition geteilt"),
@@ -119,56 +133,185 @@ export default async function DriverPage({ searchParams }: { searchParams: SP })
         )}
       </section>
 
-      <h2 className="section-title">{t("Zugewiesene Fahrten")}</h2>
-      {trips.length === 0 ? <Empty>{t("Ihnen sind gerade keine Fahrten zugewiesen.")}</Empty> : trips.map((b, i) => {
-        const r = b.request;
-        const next = NEXT_STEP[b.tripStage ?? "NONE"];
-        const from = t(placeName(r.pickupPlaceId));
-        const to = t(placeName(r.dropoffPlaceId));
-        return (
-          <article key={b.id} className={`card trip${i === 0 ? " current" : ""}`}>
-            <div className="trip-head">
-              <div>
-                <span className="trip-date">{f.date(r.pickupAt)}</span>
-                <span className="trip-time">{f.time(r.pickupAt)}</span>
-                <p className="trip-route">{from} <span className="muted">→</span> {to}</p>
-              </div>
-              <span className="badge warn">{b.tripStage ? t(TRIP_STAGE_LABEL[b.tripStage]) : t("Geplant")}</span>
+      {cur ? <CurrentTrip b={cur} stepTimes={stepTimes} /> : (
+        <section className="card free">
+          <h2 className="free-title">{t("Gerade frei")}</h2>
+          <p className="flush">{t("Ihnen sind gerade keine Fahrten zugewiesen. Sobald die Disposition Ihnen eine Fahrt gibt, erscheint sie hier.")}</p>
+        </section>
+      )}
+
+      {later.length > 0 && (
+        <section className="card later">
+          <h2>{t("Später")}</h2>
+          {later.map((b) => {
+            const r = b.request;
+            const from = t(placeName(r.pickupPlaceId));
+            const to = t(placeName(r.dropoffPlaceId));
+            const next = NEXT_STEP[b.tripStage ?? "NONE"];
+            return (
+              <details key={b.id} className="later-trip">
+                <summary>
+                  <strong className="later-time">{sameDay(r.pickupAt, now) ? f.time(r.pickupAt) : `${f.date(r.pickupAt)} ${f.time(r.pickupAt)}`}</strong>
+                  <span>{from} <span className="muted">→</span> {to}<span className="price-note">{t("{p} Pers. · {l} Gep.", { p: r.passengers, l: r.luggage })}{r.flightNumber ? ` · ${t("Flug")} ${r.flightNumber}` : ""}</span></span>
+                </summary>
+                <TripFacts b={b} />
+                <form action={advanceTripAction} className="trip-action">
+                  <input type="hidden" name="bookingId" value={b.id} />
+                  <input type="hidden" name="step" value={next.step} />
+                  <button type="submit" className="big secondary">{t(next.label)}</button>
+                </form>
+              </details>
+            );
+          })}
+        </section>
+      )}
+
+      {doneToday.length > 0 && (
+        <section className="card">
+          <h2>{t("Erledigt heute")}</h2>
+          <ul className="steps">
+            {doneToday.map((d) => (
+              <li key={d.id}>
+                <span>{f.time(d.request.pickupAt)} · {t(placeName(d.request.pickupPlaceId))} <span className="muted">→</span> {t(placeName(d.request.dropoffPlaceId))}</span>
+                <span className="badge ok">{t("erledigt")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {shift && (
+        <form action={endShiftAction} className="shift-end">
+          <button type="submit" className="big secondary">{t("Schicht beenden")}</button>
+        </form>
+      )}
+    </AppShell>
+  );
+}
+
+function sameDay(a: Date, b: Date) {
+  return a.toDateString() === b.toDateString();
+}
+
+type Trip = Awaited<ReturnType<typeof driverOverview>>["trips"][number];
+
+/** Fakten zu einer Fahrt, die der Fahrer unterwegs braucht. */
+async function TripFacts({ b }: { b: Trip }) {
+  const { t, f } = await getI18n();
+  const r = b.request;
+  const from = t(placeName(r.pickupPlaceId));
+  const to = t(placeName(r.dropoffPlaceId));
+  return (
+    <dl className="kv trip-facts">
+      <dt>{t("Abholung")}</dt>
+      <dd><a href={navUrl(r.pickupAddress, from)} target="_blank" rel="noreferrer">{r.pickupAddress || from}</a></dd>
+      <dt>{t("Ziel")}</dt>
+      <dd><a href={navUrl(r.dropoffAddress, to)} target="_blank" rel="noreferrer">{r.dropoffAddress || to}</a></dd>
+      <dt>{t("Fahrgäste")}</dt>
+      <dd>{t("{p} Pers. · {l} Gep.", { p: r.passengers, l: r.luggage })}{r.skiEquipment ? ` · ${t("{n} Ski", { n: r.skiEquipment })}` : ""}{r.childSeats ? ` · ${t("{n} Kindersitze", { n: r.childSeats })}` : ""}</dd>
+      {r.kind !== "AIRPORT" && <><dt>{t("Art der Fahrt")}</dt><dd>{t(RIDE_KIND_LABEL[r.kind])}</dd></>}
+      {r.flightNumber && <><dt>{t("Flug")}</dt><dd><a href={flightUrl(r.flightNumber)} target="_blank" rel="noreferrer">{r.flightNumber}</a>{r.flightArrivalAt ? ` · ${t("Landung laut Plan {time}", { time: f.time(r.flightArrivalAt) })}` : ""}</dd></>}
+      {r.pickupNotes && <><dt>{t("Hinweise")}</dt><dd>{r.pickupNotes}</dd></>}
+      {r.requirements && <><dt>{t("Anforderungen")}</dt><dd>{r.requirements}</dd></>}
+      {b.vehicle && <><dt>{t("Fahrzeug")}</dt><dd>{b.vehicle.label}</dd></>}
+      <dt>{t("Auftrag")}</dt><dd>{referenceOf(r.number)} · {b.requesterOrg.name}{b.requesterOrg.phone && <> · <a href={`tel:${b.requesterOrg.phone}`}>{b.requesterOrg.phone}</a></>}</dd>
+    </dl>
+  );
+}
+
+/**
+ * Die aktuelle Fahrt, je Schritt auf das Nötige reduziert: vor der Abfahrt Zeit und Strecke, unterwegs
+ * die Abholadresse mit Navigation und Fahrgast, mit Fahrgast an Bord das Ziel. Ein großer Knopf je Schritt.
+ */
+async function CurrentTrip({ b, stepTimes }: { b: Trip; stepTimes: Partial<Record<string, Date>> }) {
+  const { t, f } = await getI18n();
+  const r = b.request;
+  const stage = b.tripStage ?? "NONE";
+  const next = NEXT_STEP[stage];
+  const from = t(placeName(r.pickupPlaceId));
+  const to = t(placeName(r.dropoffPlaceId));
+  const now = new Date();
+  const minutes = Math.round((r.pickupAt.getTime() - now.getTime()) / 60_000);
+  const onBoard = stage === "ON_BOARD";
+  const target = onBoard ? { address: r.dropoffAddress, place: to } : { address: r.pickupAddress, place: from };
+  const steps: { key: string; label: string; at?: Date; done: boolean; current: boolean }[] = [
+    { key: "booking.started", label: t("Losgefahren"), done: stage !== "NONE", current: stage === "TO_PICKUP" },
+    { key: "booking.at_pickup", label: t("Am Abholort"), done: stage === "AT_PICKUP" || onBoard, current: stage === "AT_PICKUP" },
+    { key: "booking.on_board", label: t("Fahrgast an Bord"), done: onBoard, current: onBoard },
+    { key: "done", label: t("Abgeschlossen"), done: false, current: false },
+  ];
+
+  return (
+    <article className="card now" aria-label={t("Aktuelle Fahrt")}>
+      {stage === "NONE" ? (
+        <>
+          <p className="now-label">{t("Nächste Fahrt")}</p>
+          <div className="now-time">
+            <span className="trip-time">{f.time(r.pickupAt)}</span>
+            <span className="badge neutral">{sameDay(r.pickupAt, now) ? (minutes > 0 ? t("in {d}", { d: f.minutes(minutes) }) : t("jetzt")) : f.date(r.pickupAt)}</span>
+          </div>
+          <p className="trip-route">{from} <span className="muted">→</span> {to}</p>
+          {r.kind !== "AIRPORT" && <p className="flush"><span className="badge neutral">{t(RIDE_KIND_LABEL[r.kind])}</span></p>}
+          <p className="muted flush">
+            {[r.pickupAddress || from, t("{p} Pers. · {l} Gep.", { p: r.passengers, l: r.luggage }), r.skiEquipment ? t("{n} Ski", { n: r.skiEquipment }) : null, r.flightNumber ? `${t("Flug")} ${r.flightNumber}` : null, b.vehicle?.label].filter(Boolean).join(" · ")}
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="now-label">{onBoard ? t("Ziel") : t("Abholung {time}", { time: f.time(r.pickupAt) })}{target.address ? ` · ${target.place}` : ""}</p>
+          <p className="now-address">{target.address || target.place}</p>
+          <a href={navUrl(target.address, target.place)} target="_blank" rel="noreferrer" className="btn big dark">{t("Navigation öffnen")}</a>
+          {!onBoard && r.flightNumber && (
+            <a href={flightUrl(r.flightNumber)} target="_blank" rel="noreferrer" className="flight-link">
+              {t("Flug {n}", { n: r.flightNumber })}{r.flightArrivalAt ? ` · ${t("Landung laut Plan {time}", { time: f.time(r.flightArrivalAt) })}` : ""} · <strong>{t("Live-Status prüfen")}</strong>
+            </a>
+          )}
+          {!onBoard && r.passengersContact.map((p) => (
+            <div key={p.id} className="now-person">
+              <span><strong>{p.name}</strong><span className="price-note">{t("{p} Pers. · {l} Gep.", { p: r.passengers, l: r.luggage })}{r.skiEquipment ? ` · ${t("{n} Ski", { n: r.skiEquipment })}` : ""}</span></span>
+              {p.phone && <a href={`tel:${p.phone}`} className="btn secondary">{t("Anrufen")}</a>}
             </div>
-            <dl className="kv">
-              <dt>{t("Abholung")}</dt>
-              <dd><a href={navUrl(r.pickupAddress, from)} target="_blank" rel="noreferrer">{r.pickupAddress || from}</a></dd>
-              <dt>{t("Ziel")}</dt>
-              <dd><a href={navUrl(r.dropoffAddress, to)} target="_blank" rel="noreferrer">{r.dropoffAddress || to}</a></dd>
-              <dt>{t("Fahrgäste")}</dt>
-              <dd>{t("{p} Pers. · {l} Gep.", { p: r.passengers, l: r.luggage })}{r.skiEquipment ? ` · ${t("{n} Ski", { n: r.skiEquipment })}` : ""}{r.childSeats ? ` · ${t("{n} Kindersitze", { n: r.childSeats })}` : ""}</dd>
-              {r.passengersContact.map((p) => (
-                <Fragment key={p.id}><dt>{t("Fahrgast")}</dt><dd>{p.name}{p.phone && <> · <a href={`tel:${p.phone}`}>{p.phone}</a></>}</dd></Fragment>
-              ))}
-              {r.flightNumber && <><dt>{t("Flug")}</dt><dd>{r.flightNumber}</dd></>}
+          ))}
+          {stage === "AT_PICKUP" && r.passengersContact[0] && (
+            <NameSign
+              name={r.passengersContact[0].name}
+              from={b.requesterOrg.name}
+              text={{ show: t("Namensschild zeigen"), close: t("Schließen"), hint: t("Bildschirm zum Fahrgast drehen. Antippen zum Schließen.") }}
+            />
+          )}
+          {!onBoard && (
+            <dl className="kv trip-facts">
               {r.pickupNotes && <><dt>{t("Hinweise")}</dt><dd>{r.pickupNotes}</dd></>}
-              {r.requirements && <><dt>{t("Anforderungen")}</dt><dd>{r.requirements}</dd></>}
-              {b.vehicle && <><dt>{t("Fahrzeug")}</dt><dd>{b.vehicle.label}</dd></>}
+              <dt>{t("Ziel")}</dt><dd>{r.dropoffAddress || to}</dd>
               <dt>{t("Auftrag")}</dt><dd>{referenceOf(r.number)} · {b.requesterOrg.name}{b.requesterOrg.phone && <> · <a href={`tel:${b.requesterOrg.phone}`}>{b.requesterOrg.phone}</a></>}</dd>
             </dl>
-            <form action={advanceTripAction} className="trip-action">
-              <input type="hidden" name="bookingId" value={b.id} />
-              <input type="hidden" name="step" value={next.step} />
-              <button type="submit" className={i === 0 ? "big accent" : "big"}>{t(next.label)}</button>
-            </form>
-            {b.tripStage === "AT_PICKUP" && (
-              new Date() >= noShowAllowedFrom(r.pickupAt) ? (
-                <form action={reportNoShowAction} className="trip-action">
-                  <input type="hidden" name="bookingId" value={b.id} />
-                  <button type="submit" className="big danger">{t("Fahrgast nicht erschienen")}</button>
-                </form>
-              ) : (
-                <p className="muted flush">{t("Erscheint der Fahrgast nicht, können Sie das ab {time} melden.", { time: f.time(noShowAllowedFrom(r.pickupAt)) })}</p>
-              )
-            )}
-          </article>
-        );
-      })}
-    </AppShell>
+          )}
+          <ol className="trip-steps">
+            {steps.map((s) => (
+              <li key={s.key} className={s.current ? "current" : s.done ? "done" : undefined}>
+                <span className="dot" aria-hidden="true" />
+                <span>{s.label}</span>
+                <span className="muted">{stepTimes[s.key] ? f.time(stepTimes[s.key]!) : ""}</span>
+              </li>
+            ))}
+          </ol>
+          {onBoard && <p className="price-note">{t("Der Auftraggeber sieht jeden Schritt mit Uhrzeit.")}</p>}
+        </>
+      )}
+      <form action={advanceTripAction} className="trip-action">
+        <input type="hidden" name="bookingId" value={b.id} />
+        <input type="hidden" name="step" value={next.step} />
+        <button type="submit" className="big accent">{t(next.label)}</button>
+      </form>
+      {stage === "AT_PICKUP" && (
+        now >= noShowAllowedFrom(r.pickupAt, r.flightNumber) ? (
+          <form action={reportNoShowAction} className="trip-action">
+            <input type="hidden" name="bookingId" value={b.id} />
+            <button type="submit" className="big danger">{t("Fahrgast nicht erschienen")}</button>
+          </form>
+        ) : (
+          <p className="muted flush trip-note">{t("Erscheint der Fahrgast nicht, können Sie das ab {time} melden.", { time: f.time(noShowAllowedFrom(r.pickupAt, r.flightNumber)) })}</p>
+        )
+      )}
+    </article>
   );
 }

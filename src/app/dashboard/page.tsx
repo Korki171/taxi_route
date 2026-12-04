@@ -11,6 +11,7 @@ import {
   CAPABILITY_LABEL,
   ORG_STATUS_LABEL,
   ORG_TYPE_LABEL,
+  RIDE_KIND_LABEL,
   VERIFICATION_LABEL,
   overallVerification,
 } from "@/lib/labels";
@@ -19,6 +20,7 @@ import { decide, type Permission } from "@/server/authz/permissions";
 import { authzInput } from "@/server/authz/context";
 import { getI18n } from "@/server/i18n";
 import { listBookings, listIncomingQuotes, listInvitations, listOwnRequests, searchBoard } from "@/server/services/marketplace";
+import { listOpenTenders } from "@/server/services/tenders";
 import { requireOrgActor } from "@/server/web";
 
 const FEATURES: { permission: Permission; label: string }[] = [
@@ -32,12 +34,17 @@ const FEATURES: { permission: Permission; label: string }[] = [
 
 type Figure = { n: number; label: string; href: string; hot?: boolean };
 
+/** Kalendertag in Wien als Schlüssel (JJJJ-MM-TT). */
+const dayKey = (x: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(x);
+/** Monate, in denen in Tirol kaum Skitransfers laufen (Nebensaison). */
+const OFF_SEASON_MONTHS = [4, 5, 6, 9, 10, 11];
+
 export default async function Dashboard({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const actor = await requireOrgActor();
   // Fahrer brauchen keine Unternehmensübersicht, nur ihre Fahrten.
   if (actor.org.role === "DRIVER") redirect("/fahrer");
-  const { t, f } = await getI18n();
+  const { t, f, locale } = await getI18n();
   const org = await db.organization.findUniqueOrThrow({
     where: { id: actor.org.id },
     include: {
@@ -54,12 +61,13 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
   // Reine Auftraggeber (Reisebüros) bekommen die Transferübersicht statt der Börsenansicht.
   const agencyMode = canRequest && !canMarket;
 
-  const [market, invitations, incoming, ownOpen, upcoming] = await Promise.all([
+  const [market, invitations, incoming, ownOpen, upcoming, tenders] = await Promise.all([
     canMarket ? searchBoard(actor, {}) : null,
     canMarket ? listInvitations(actor) : null,
     actorCan(actor, "bookings.manage") ? listIncomingQuotes(actor) : null,
     canRequest ? listOwnRequests(actor, ["OPEN"]) : null,
     actorCan(actor, "org.read") ? listBookings(actor, "both", ["CONFIRMED", "IN_PROGRESS"]) : [],
+    canMarket ? listOpenTenders(actor) : null,
   ]);
 
   // Zahlen im Navy-Feld: jede führt zur Ansicht, in der man sie abarbeitet.
@@ -71,6 +79,41 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
   if (canMarket || canRequest) figures.push({ n: upcoming.length, label: t("bestätigte Fahrten stehen an"), href: canMarket ? "/boerse?view=uebernommen" : "/boerse?view=meine" });
   const next = upcoming.slice(0, 5);
   const needsReview = org.capabilities.some((c) => c.status === "UNVERIFIED" || c.status === "REJECTED");
+  // Was eine Entscheidung braucht: Direktanfragen an das Unternehmen und Angebote auf eigene Aufträge
+  const decisions = [
+    ...(invitations ?? []).map((i) => ({
+      key: `i-${i.id}`, at: i.request.pickupAt, from: i.request.pickupPlaceId, to: i.request.dropoffPlaceId,
+      href: `/boerse/auftrag/${i.request.id}`, action: t("Antworten"),
+      note: `${t("Direktanfrage von {org}", { org: i.request.requesterOrg.name })} · ${f.dateTime(i.request.pickupAt)}`,
+    })),
+    ...(incoming ?? []).map((q) => ({
+      key: `q-${q.id}`, at: q.request.pickupAt, from: q.request.pickupPlaceId, to: q.request.dropoffPlaceId,
+      href: `/boerse/auftrag/${q.request.id}`, action: t("Angebot prüfen"),
+      note: `${t("{org} bietet {price}", { org: q.providerOrg.name, price: f.money(q.amountCents) })} · ${f.dateTime(q.request.pickupAt)}`,
+    })),
+  ].sort((x, y) => x.at.getTime() - y.at.getTime());
+  // Wochenplan: Fahrten der nächsten 7 Tage je Tag, getrennt nach selbst gefahren und abgegeben
+  const now = new Date();
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(now.getTime() + i * 86_400_000);
+    const key = dayKey(day);
+    const rides = upcoming.filter((b) => dayKey(b.request.pickupAt) === key);
+    return {
+      key,
+      label: i === 0 ? t("Heute") : i === 1 ? t("Morgen") : new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-AT", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Vienna" }).format(day),
+      own: rides.filter((b) => b.providerOrgId === actor.org.id).length,
+      handedOff: rides.filter((b) => b.providerOrgId !== actor.org.id).length,
+    };
+  });
+  const weekMax = Math.max(1, ...week.map((w) => w.own + w.handedOff));
+  // Ganzjahresgeschäft: offene Aufträge außerhalb der Flughafentransfers und Saisonausschreibungen
+  const kindCounts = Object.keys(RIDE_KIND_LABEL)
+    .filter((k) => k !== "AIRPORT")
+    .map((k) => ({ kind: k, n: (market ?? []).filter((r) => r.kind === k).length }))
+    .filter((x) => x.n > 0);
+  const offSeason = OFF_SEASON_MONTHS.includes(Number(new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Europe/Vienna" }).format(now)));
+  const blocked = FEATURES.map((x) => ({ ...x, ...decide(input, x.permission) })).filter((x) => !x.allowed);
+  const allClear = blocked.length === 0 && org.capabilities.every((c) => c.status === "VERIFIED");
 
   return (
     <AppShell actor={actor}>
@@ -159,6 +202,62 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
             </section>
           )}
 
+          {(canMarket || canRequest) && (
+            <section className="card">
+              <div className="head-row">
+                <h2>{t("Wochenplan")}</h2>
+                {actorCan(actor, "capacity.publish") && <Link href="/flotte#fahrt">{t("Freies Fahrzeug anbieten")}</Link>}
+              </div>
+              <ol className="week" aria-label={t("Fahrten der nächsten 7 Tage")}>
+                {week.map((w) => (
+                  <li key={w.key} className={w.own + w.handedOff === 0 ? "free-day" : undefined}>
+                    <span className="week-day">{w.label}</span>
+                    <span className="week-bar" aria-hidden="true">
+                      <span className="own" style={{ width: `${(w.own / weekMax) * 100}%` }} />
+                      <span className="handed" style={{ width: `${(w.handedOff / weekMax) * 100}%` }} />
+                    </span>
+                    <span className="week-n">
+                      {w.own + w.handedOff === 0
+                        ? t("frei")
+                        : [w.own ? t("{n} selbst", { n: w.own }) : null, w.handedOff ? t("{n} abgegeben", { n: w.handedOff }) : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <p className="price-note">{t("Freie Tage füllen: Rückfahrt oder freies Fahrzeug anbieten, Partner sehen es sofort.")}</p>
+            </section>
+          )}
+
+          {(canMarket || canRequest) && (
+            <section className="card">
+              <h2>{t("Aufträge das ganze Jahr")}</h2>
+              <p className="flush">
+                {offSeason
+                  ? t("Nebensaison: Jetzt laufen vor allem Ausflüge, Firmen- und Eventfahrten, Hochzeiten sowie Schul- und Vereinsfahrten. Stellen Sie solche Fahrten ein oder übernehmen Sie sie von Kollegen.")
+                  : t("Neben den Flughafentransfers laufen Ausflüge, Firmen- und Eventfahrten, Hochzeiten sowie Schul- und Vereinsfahrten über die Börse.")}
+              </p>
+              {canMarket && (
+                <ul className="steps gap-top">
+                  {kindCounts.map((x) => (
+                    <li key={x.kind}>
+                      <span>{t(RIDE_KIND_LABEL[x.kind as keyof typeof RIDE_KIND_LABEL])}</span>
+                      <Link href={`/boerse?view=markt&kind=${x.kind}`}>{x.n === 1 ? t("1 offener Auftrag") : t("{n} offene Aufträge", { n: x.n })}</Link>
+                    </li>
+                  ))}
+                  <li>
+                    <span>{t("Saison- und Gruppentransfers (Ausschreibungen)")}</span>
+                    <Link href="/boerse?view=ausschreibungen">{tenders && tenders.length > 0 ? t("{n} offen", { n: tenders.length }) : t("Ansehen")}</Link>
+                  </li>
+                </ul>
+              )}
+              <div className="inline gap-top">
+                {canRequest && <Link href="/boerse/neu?kind=EXCURSION" className="btn secondary">{t("Ausflug einstellen")}</Link>}
+                {canRequest && <Link href="/boerse/neu?kind=EVENT" className="btn secondary">{t("Eventfahrt einstellen")}</Link>}
+                {canRequest && <Link href="/boerse/ausschreibung/neu" className="btn secondary">{t("Saisonvertrag ausschreiben")}</Link>}
+              </div>
+            </section>
+          )}
+
           <section className="card">
             <h2>{t("Nächste Schritte")}</h2>
             <ul className="steps">
@@ -189,37 +288,57 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
         </div>
 
         <div className="col">
-          <section className="card">
-            <h2>{t("Verifizierung je Geschäftsfunktion")}</h2>
-            <table>
-              <tbody>
-                {org.capabilities.map((c) => (
-                  <tr key={c.id}>
-                    <td>{t(CAPABILITY_LABEL[c.capability])}</td>
-                    <td className="num"><Badge status={c.status}>{t(VERIFICATION_LABEL[c.status])}</Badge></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="price-note">{t("Eine Verifizierung bestätigt nicht automatisch jede Strecke oder Beförderungsart. Strecken- und grenzüberschreitende Berechtigungen werden gesondert geprüft.")}</p>
-            {actorCan(actor, "org.update") && <p className="flush"><Link href="/organization">{t("Unternehmensdaten und Prüfung verwalten")} →</Link></p>}
-          </section>
+          {(invitations || incoming) && (
+            <section className="card">
+              <div className="head-row">
+                <h2>{t("Braucht Ihre Entscheidung")}</h2>
+                {decisions.length > 5 && <Link href="/boerse?view=anfragen">{t("Alle {n} ansehen", { n: decisions.length })}</Link>}
+              </div>
+              {decisions.length === 0 ? (
+                <p className="empty">{t("Nichts offen. Neue Direktanfragen und Angebote erscheinen hier.")}</p>
+              ) : (
+                <ul className="steps">
+                  {decisions.slice(0, 5).map((d) => (
+                    <li key={d.key}>
+                      <span>
+                        <Route from={d.from} to={d.to} href={d.href} />
+                        <span className="price-note">{d.note}</span>
+                      </span>
+                      <Link href={d.href} className="nowrap">{d.action}</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           <section className="card">
-            <h2>{t("Ihre Funktionen")}</h2>
-            <table>
-              <tbody>
-                {FEATURES.map((x) => {
-                  const d = decide(input, x.permission);
-                  return (
+            <h2>{t("Prüfung und Freischaltung")}</h2>
+            {allClear ? (
+              <p className="flush">
+                <Badge status="VERIFIED">{t("Geprüft")}</Badge>{" "}
+                {org.capabilities.map((c) => t(c.capability === "TRANSPORT_PROVIDER" ? "Beförderung" : "Auftraggeber")).join(" · ")}
+              </p>
+            ) : (
+              <table>
+                <tbody>
+                  {org.capabilities.map((c) => (
+                    <tr key={c.id}>
+                      <td>{t(CAPABILITY_LABEL[c.capability])}</td>
+                      <td className="num"><Badge status={c.status}>{t(VERIFICATION_LABEL[c.status])}</Badge></td>
+                    </tr>
+                  ))}
+                  {blocked.map((x) => (
                     <tr key={x.permission}>
                       <td>{t(x.label)}</td>
-                      <td className="num">{d.allowed ? <Badge status="VERIFIED">{t("Freigeschaltet")}</Badge> : <span className="muted wrap">{t(d.reason)}</span>}</td>
+                      <td className="num"><span className="muted wrap">{t(x.reason)}</span></td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p className="price-note">{t("Eine Verifizierung bestätigt nicht automatisch jede Strecke oder Beförderungsart. Strecken- und grenzüberschreitende Berechtigungen werden gesondert geprüft.")}</p>
+            {actorCan(actor, "org.update") && <p className="flush"><Link href="/organization">{t("Unternehmensdaten und Prüfung verwalten")}</Link></p>}
           </section>
         </div>
       </div>}

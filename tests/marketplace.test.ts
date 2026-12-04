@@ -54,6 +54,18 @@ describe("Szenario A: Taxiunternehmen zu Taxiunternehmen", () => {
     ]);
   });
 
+  it("Fahrtart: Standard Flughafen, Ganzjahresfahrten lassen sich in der Börse filtern", async () => {
+    const a = await verifiedTaxi("Taxi Mayrhofen");
+    const b = await verifiedTaxi("Taxi Zell");
+    const airport = await createTransferRequest(a.actor, requestInput());
+    const trip = await createTransferRequest(a.actor, requestInput({ kind: "EXCURSION", flightNumber: "" }));
+    expect(airport.kind).toBe("AIRPORT");
+    expect(trip.kind).toBe("EXCURSION");
+    expect((await searchBoard(b.actor, { kind: "EXCURSION" })).map((r) => r.id)).toEqual([trip.id]);
+    expect((await searchBoard(b.actor, {})).map((r) => r.kind).sort()).toEqual(["AIRPORT", "EXCURSION"]);
+    await expect(createTransferRequest(a.actor, requestInput({ kind: "RAKETE" }))).rejects.toThrow();
+  });
+
   it("Festpreis direkt übernehmen", async () => {
     const a = await verifiedTaxi();
     const b = await verifiedTaxi();
