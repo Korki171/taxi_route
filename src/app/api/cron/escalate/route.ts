@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { escalateDueRequests } from "@/server/services/partners";
+import { deleteOldNotifications } from "@/server/services/inbox";
 import { sendExpiryNotices } from "@/server/services/verification-rules";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ async function run(req: Request) {
   const escalated = await escalateDueRequests();
   // Ablaufwarnungen für Nachweise (jede Stufe geht nur einmal raus)
   const expiryNotices = await sendExpiryNotices().catch(() => 0);
+  await deleteOldNotifications().catch(() => 0);
   return NextResponse.json({ escalated, expiryNotices }, { headers: { "Cache-Control": "no-store" } });
 }
 

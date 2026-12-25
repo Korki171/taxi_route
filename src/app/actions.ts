@@ -9,6 +9,7 @@ import { adminReviewCapability, adminReviewDocument, adminSetOrganizationPlan, a
 import { login, setTwoFactorEmail, switchActiveOrganization, verifyLoginCode } from "@/server/services/auth";
 import { deleteDocument, uploadDocument } from "@/server/services/documents";
 import { addJobAlert, removeJobAlert, sendMessage, updateJobAlerts } from "@/server/services/messages";
+import { markNotificationsRead } from "@/server/services/inbox";
 import { returnBooking, uploadBookingDocument } from "@/server/services/booking-extras";
 import { adminResolveRatingReport, rateBooking, replyToRating, reportRating } from "@/server/services/ratings";
 import { awardTender, closeTender, createTender, submitTenderBid, withdrawTenderBid } from "@/server/services/tenders";
@@ -389,6 +390,11 @@ export async function sendMessageAction(fd: FormData) {
     await sendMessage(await getActor(), id, { body: str(fd, "body"), threadOrgId: str(fd, "threadOrgId") || undefined });
     return withParam(`/boerse/auftrag/${id}`, "ok", "Nachricht gesendet.") + "#nachrichten";
   });
+}
+
+export async function markNotificationsReadAction() {
+  await markNotificationsRead(await getActor());
+  revalidatePath("/", "layout");
 }
 
 export async function updateJobAlertsAction(fd: FormData) {

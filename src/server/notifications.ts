@@ -21,14 +21,19 @@ import { referenceOf } from "./services/marketplace";
 
 type Org = { id: string; email: string; name: string; country: string };
 
-/** Eine Benachrichtigung an ein Unternehmen: E-Mail (falls gewünscht) und Mitteilung aufs Gerät. */
-type Note = { email: Email | null; push: { orgId: string; message: PushMessage } };
+/** Eine Benachrichtigung an ein Unternehmen: E-Mail (falls gewünscht), Mitteilung aufs Gerät und Glocke. */
+type Note = {
+  email: Email | null;
+  push: { orgId: string; message: PushMessage };
+  /** Eintrag für die Glocke in der App */
+  bell: { orgId: string; requestId: string; title: string; body: string; vars: Record<string, string | number> } | null;
+};
 
 const localeOf = (country: string): Locale => (["AT", "DE", "CH", "LI"].includes(country) ? "de" : "en");
 
 type Req = { id: string; number: number; pickupPlaceId: string; dropoffPlaceId: string; pickupAt: Date; revision: number };
 
-type Opts = { vars?: Record<string, string | number>; /** Kurztext der Mitteilung; sonst die erste Zeile */ pushBody?: string; takeable?: boolean; email?: boolean };
+type Opts = { vars?: Record<string, string | number>; /** Kurztext der Mitteilung; sonst die erste Zeile */ pushBody?: string; takeable?: boolean; email?: boolean; bell?: boolean };
 
 function note(org: Org, req: Req, subject: string, lines: string[], opts: Opts = {}): Note {
   const locale = localeOf(org.country);
@@ -38,6 +43,7 @@ function note(org: Org, req: Req, subject: string, lines: string[], opts: Opts =
     route: `${t(placeName(req.pickupPlaceId))} → ${t(placeName(req.dropoffPlaceId))}`,
     pickup: fmtDateTime(req.pickupAt, locale),
     ...opts.vars,
+    ...(opts.vars?.status ? { status: t(String(opts.vars.status)) } : {}),
   };
   const path = `/boerse/auftrag/${req.id}`;
   return {
@@ -65,10 +71,12 @@ function note(org: Org, req: Req, subject: string, lines: string[], opts: Opts =
           : {}),
       },
     },
+    bell: opts.bell === false ? null : { orgId: org.id, requestId: req.id, title: subject, body: opts.pushBody ?? lines[0], vars: opts.vars ?? {} },
   };
 }
 
 async function deliver(notes: Note[]) {
+  await db.notification.createMany({ data: notes.flatMap((n) => (n.bell ? [n.bell] : [])) }).catch(notificationFailed);
   await Promise.all([sendAll(notes.flatMap((n) => (n.email ? [n.email] : []))), sendPushes(notes.map((n) => n.push))]);
 }
 
@@ -105,7 +113,7 @@ export async function notifyNewRequest(requestId: string, skipOrgIds: string[] =
       // Gesperrte Unternehmen erfahren nichts von den Aufträgen des Auftraggebers (Sperrliste).
       blockedBy: { none: { orgId: req.requesterOrgId } },
     },
-    select: { ...orgSelect, mailNewJobs: true },
+    select: { ...orgSelect, mailNewJobs: true, _count: { select: { jobAlerts: true } } },
   });
   const price = req.priceCents ? formatCents(req.priceCents) : "–";
   const takeable = req.priceMode === "FIXED" && req.priceCents != null;
@@ -122,6 +130,8 @@ export async function notifyNewRequest(requestId: string, skipOrgIds: string[] =
         pushBody: takeable ? "{pickup} · {pax} Personen · Festpreis {price}" : "{pickup} · {pax} Personen · Richtpreis {price}",
         takeable,
         email: p.mailNewJobs,
+        // In der Glocke nur für gespeicherte Strecken, sonst gehen Storno und Angebote zwischen allen neuen Aufträgen unter.
+        bell: p._count.jobAlerts > 0,
       }),
     ),
   );
@@ -230,12 +240,14 @@ export async function notifyBookingStatus(bookingId: string, eventType: string, 
     note(other, b.request, subject, lines, {
       vars: {
         actor: actor.name,
-        status: STATUS_WORD[eventType] ? makeT(localeOf(other.country))(STATUS_WORD[eventType]) : "",
+        status: STATUS_WORD[eventType] ?? "",
         note: reason ?? "",
       },
     }),
   ]);
 }
+
+export const MESSAGE_TITLE = "Neue Nachricht zu {ref}";
 
 /** Neue Nachricht zum Auftrag: an die andere Seite. Der Text steht nur in der App. */
 export async function notifyNewMessage(messageId: string) {
@@ -245,7 +257,7 @@ export async function notifyNewMessage(messageId: string) {
   });
   const to = m.senderOrgId === m.threadOrgId ? await db.organization.findUniqueOrThrow({ where: { id: m.request.requesterOrgId }, select: orgSelect }) : m.threadOrg;
   await deliver([
-    note(to, m.request, "Neue Nachricht zu {ref}", ["{actor} hat Ihnen zum Auftrag {ref} ({route}, {pickup}) geschrieben. Die Nachricht lesen und antworten Sie in Transferborsa."], { vars: { actor: m.senderOrg.name } }),
+    note(to, m.request, MESSAGE_TITLE, ["{actor} hat Ihnen zum Auftrag {ref} ({route}, {pickup}) geschrieben. Die Nachricht lesen und antworten Sie in Transferborsa."], { vars: { actor: m.senderOrg.name, thread: m.threadOrgId } }),
   ]);
 }
 

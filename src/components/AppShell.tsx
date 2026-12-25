@@ -9,11 +9,13 @@ import type { Actor } from "@/server/authz/context";
 import { actorCan } from "@/server/authz/context";
 import { logoutAction, setTwoFactorAction, switchOrgAction } from "@/app/actions";
 import { getI18n } from "@/server/i18n";
+import { listNotifications } from "@/server/services/inbox";
+import { Bell } from "./Bell";
 import { LangSwitch } from "./LangSwitch";
 import { ShellNav, type NavItem } from "./ShellNav";
 
 export async function AppShell({ actor, children, narrow, path }: { actor: Actor; children: React.ReactNode; narrow?: boolean; path?: string }) {
-  const { t } = await getI18n();
+  const { t, f } = await getI18n();
   const memberships = await db.membership.findMany({
     where: { userId: actor.userId },
     select: { organization: { select: { id: true, name: true } } },
@@ -21,13 +23,14 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
   });
   const me = await db.user.findUnique({ where: { id: actor.userId }, select: { twoFactorEmail: true } });
   const isDriver = actor.org?.role === "DRIVER";
+  const news = actor.org && !isDriver ? await listNotifications(actor, t, f.dateTime) : null;
   const items: NavItem[] = [];
   // Reisebüros: nur Übersicht, Aufträge und Konto, keine Börse und keine Flottenfunktionen.
   const isAgencyOnly = actorCan(actor, "transfers.request") && !actorCan(actor, "jobs.accept");
   if (actor.org && !isDriver) items.push({ href: "/dashboard", label: t("Übersicht"), icon: "home" });
   if (isAgencyOnly) items.push({ href: "/boerse?view=meine", label: t("Meine Aufträge"), icon: "orders" });
   else if (actorCan(actor, "jobs.accept") || actorCan(actor, "transfers.request")) items.push({ href: "/boerse", label: t("Börse"), icon: "orders" });
-  if (actor.org && !isDriver) items.push({ href: "/nachrichten", label: t("Nachrichten"), icon: "chat" });
+  if (actor.org && !isDriver) items.push({ href: "/nachrichten", label: t("Nachrichten"), icon: "chat", count: news?.unreadMessages });
   if (actorCan(actor, "fleet.manage")) items.push({ href: "/flotte", label: t("Flotte"), icon: "car" });
   if (isDriver) items.push({ href: "/fahrer", label: t("Meine Fahrten"), icon: "car" });
   if (actor.org && !isDriver) items.push({ href: "/organization", label: t("Unternehmen"), icon: "org" });
@@ -43,6 +46,12 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
           <ShellNav
             items={items}
             name={actor.name}
+            bell={news && (
+              <Bell
+                items={news.items}
+                labels={{ title: t("Mitteilungen"), open: t("Mitteilungen, ungelesen: {n}", { n: news.unread }), all: t("Alle"), unread: t("Ungelesen"), none: t("Noch keine Mitteilungen."), noneUnread: t("Alles gelesen."), gone: t("Nicht mehr offen"), markAll: t("Alle als gelesen markieren") }}
+              />
+            )}
             scope={actor.org ? `${actor.org.name} · ${t(ROLE_LABEL[actor.org.role])}` : undefined}
             labels={{ nav: t("Hauptnavigation"), menu: t("Menü"), more: t("Mehr"), close: t("Schließen"), account: t("Konto und Organisation") }}
           >

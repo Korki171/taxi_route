@@ -878,3 +878,78 @@ ol.week li.free-day .week-n { color: var(--ok); font-weight: 600; }
   .inbox-end { display: flex; align-items: center; justify-content: space-between; }
 }
 .head-row + .sub { margin-top: 14px; }
+
+/* ---------- Glocke und Ungelesenes ---------- */
+.nav-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--mark); color: var(--ground); font: 600 13px/1 var(--font); }
+.new-dot { display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--mark); vertical-align: middle; }
+.bell { position: relative; flex: none; }
+.bell > summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; --focus: #fff; position: relative; }
+.bell > summary::-webkit-details-marker { display: none; }
+.bell > summary:hover, .bell[open] > summary { background: var(--stone); }
+.bell > summary .nav-count { position: absolute; top: 2px; right: 0; margin: 0; }
+.bell-pop { position: absolute; right: 0; top: calc(100% + 6px); width: 400px; background: var(--raised); border: 1px solid var(--border); box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
+.bell-tabs { display: flex; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--rule); }
+.bell-tabs button { min-height: 48px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-weight: 500; box-shadow: none; }
+.bell-tabs button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--mark); }
+.bell-pop ul { list-style: none; margin: 0; padding: 0; max-height: min(420px, 60svh); overflow-y: auto; overscroll-behavior: contain; }
+.bell-pop li + li { border-top: 1px solid var(--rule); }
+.bell-pop li > * { display: grid; gap: 2px; padding: 12px 16px; font-size: 14px; line-height: 1.4; color: var(--muted); text-decoration: none; }
+.bell-pop li > a:hover { background: var(--stone); }
+.bell-pop li strong { font-size: 15px; font-weight: 500; color: var(--text); }
+.bell-pop li span:not(.new-dot) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.bell-pop li small { font-size: 13px; }
+.bell-none { margin: 0; padding: 28px 16px; color: var(--muted); text-align: center; }
+.bell-pop form { display: grid; border-top: 1px solid var(--rule); }
+.bell-pop form button { min-height: 48px; }
+
+/* ---------- Tagesplan ---------- */
+.week { display: grid; grid-template-columns: 44px repeat(7, minmax(0, 1fr)) 44px; gap: 4px; margin-bottom: 24px; }
+.week a { display: grid; place-content: center; justify-items: center; min-height: 60px; padding: 6px 4px; text-decoration: none; color: var(--muted); font-weight: 500; }
+.week a:hover { background: var(--raised); }
+.week a:is(:first-child, :last-child) { font-size: 24px; }
+.week a.today span { color: var(--mark); }
+.week a[aria-current="date"], .week a[aria-current="date"]:hover { background: var(--primary); color: var(--primary-ink); }
+.week a[aria-current="date"] span { color: inherit; }
+.week small { font-size: 13px; font-weight: 400; }
+.day { --hour: 64px; --head: 48px; display: grid; grid-template-columns: 56px; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; background: var(--surface); }
+.day-hours { position: sticky; left: 0; z-index: 2; background: var(--surface); padding-top: var(--head); }
+.day-hours span { display: block; height: var(--hour); padding: 4px 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day-col { border-left: 1px solid var(--rule); min-width: 0; }
+.day-col h2 { height: var(--head); margin: 0; padding: 0 12px; display: flex; align-items: center; font: 500 15px/1.2 var(--font); }
+.day-col.open h2 { color: var(--warn); }
+.day-free { height: 0; margin: 0; padding: 0 12px; color: var(--muted); font-size: 14px; }
+.day-col ol { list-style: none; margin: 0; padding: 0; position: relative; height: calc(var(--hours) * var(--hour)); background: repeating-linear-gradient(var(--rule) 0 1px, transparent 1px var(--hour)); }
+.day-col li { position: absolute; top: calc(var(--from) * var(--hour)); height: calc(var(--len) * var(--hour)); left: calc(var(--lane) * 100% / var(--lanes)); width: calc(100% / var(--lanes)); padding: 1px 4px 2px; }
+.ride { display: grid; align-content: start; gap: 1px; height: 100%; padding: 4px 8px; overflow: hidden; background: var(--stone); border-left: 3px solid var(--mark); text-decoration: none; font-size: 13px; line-height: 1.35; }
+.ride:hover { background: var(--border); }
+.ride strong { font-size: 14px; font-weight: 500; }
+.ride.done { border-left-color: var(--ok); color: var(--muted); }
+.ride.conflict { background: var(--warn-bg); border-left-color: var(--warn); }
+.ride .plan-conflict { margin: 0; }
+
+@media (max-width: 1080px) {
+  .bell { position: static; margin-left: auto; }
+  .bell-pop { left: 0; right: 0; top: 100%; width: auto; border-width: 0 0 1px; }
+}
+@media (max-width: 720px) {
+  .dock .nav-count { position: absolute; margin: -4px 0 0 30px; }
+  .section-tabs { gap: 0 12px; font-size: 15px; }
+  /* Sieben Tage passen nebeneinander: Punkt statt Anzahl, Wochenpfeile darunter */
+  .week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 16px; }
+  .week a { font-size: 14px; line-height: 1.3; text-align: center; padding: 6px 2px; position: relative; }
+  .week a:is(:first-child, :last-child) { grid-row: 2; min-height: 44px; }
+  .week a:first-child { grid-column: 1 / 4; justify-content: start; }
+  .week a:last-child { grid-column: 5 / 8; justify-content: end; }
+  .week small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .week a[data-rides]::after { content: ""; width: 6px; height: 6px; margin-top: 4px; border-radius: 50%; background: currentColor; }
+  /* Am Handy: je Fahrzeug eine Liste statt des Stundenrasters */
+  .day { display: block; background: none; overflow: visible; }
+  .day-hours { display: none; }
+  .day-col { border: 0; margin-bottom: 20px; }
+  .day-col h2 { padding: 0; }
+  .day-col ol { height: auto; background: none; display: grid; gap: 6px; }
+  .day-col li { position: static; width: auto; height: auto; padding: 0; }
+  .day-free { height: auto; padding: 0; }
+  .ride { padding: 10px 12px; font-size: 14px; }
+  .ride strong { font-size: 15px; }
+}

@@ -15,7 +15,7 @@ export default async function MessagesPage() {
   return (
     <AppShell actor={actor}>
       <h1>{t("Nachrichten")}</h1>
-      <p className="sub">{t("Alle Gespräche zu Ihren Aufträgen. Offene Antworten stehen oben.")}</p>
+      <p className="sub">{t("Alle Gespräche zu Ihren Aufträgen. Ungelesene und offene Antworten stehen oben.")}</p>
       <AutoRefresh />
       {list.length === 0 ? (
         <p className="empty">{t("Noch keine Nachrichten. Rückfragen stellen Sie direkt beim jeweiligen Auftrag.")}</p>
@@ -23,9 +23,9 @@ export default async function MessagesPage() {
         <ul className="inbox">
           {list.map((c) => (
             <li key={c.requestId + c.threadOrgId}>
-              <Link href={`/boerse/auftrag/${c.requestId}#nachrichten`} className={c.waiting ? "waiting" : undefined}>
+              <Link href={`/boerse/auftrag/${c.requestId}#nachrichten`} className={c.unread ? "waiting unread" : c.waiting ? "waiting" : undefined}>
                 <span className="inbox-head">
-                  <strong>{c.withName}</strong>
+                  <strong>{c.withName}{c.unread && <span className="new-dot" role="img" aria-label={t("Ungelesen")} />}</strong>
                   <span className="muted"><Route from={c.pickupPlaceId} to={c.dropoffPlaceId} />, {f.dateTime(c.pickupAt)}</span>
                 </span>
                 <span className="inbox-body">{c.waiting ? "" : `${t("Sie")}: `}{c.body}</span>

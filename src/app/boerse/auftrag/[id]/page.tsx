@@ -37,6 +37,7 @@ import { listBookingDocuments } from "@/server/services/booking-extras";
 import { listBookingRatings, ratingDeadline, ratingSummaries } from "@/server/services/ratings";
 import { RATING_CATEGORIES, RATING_CATEGORY_LABEL } from "@/lib/rating-rules";
 import { getTransferRequest, listProviderDirectory, MAX_INVITATIONS, referenceOf } from "@/server/services/marketplace";
+import { markNotificationsRead } from "@/server/services/inbox";
 import { EVENT_LABEL } from "@/server/services/transfer-events";
 import { requireOrgActor } from "@/server/web";
 import { getI18n } from "@/server/i18n";
@@ -83,6 +84,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
     if (e instanceof AppError && e.code === "NOT_FOUND") notFound();
     throw e;
   });
+  await markNotificationsRead(actor, id).catch(() => 0);
   const { role, request: r, contacts, quotes, events, invitations } = data;
   const myInvitation = role === "market" ? invitations[0] : undefined;
   const canInvite = role === "requester" && r.status === "OPEN" && actorCan(actor, "transfers.request") && invitations.length < MAX_INVITATIONS;

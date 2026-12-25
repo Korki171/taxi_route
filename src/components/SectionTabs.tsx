@@ -6,7 +6,7 @@ import { getI18n } from "@/server/i18n";
 export async function SectionTabs({ actor, area, current }: { actor: OrgActor; area: "fleet" | "org"; current: string }) {
   const { t } = await getI18n();
   const tabs = area === "fleet"
-    ? [{ href: "/flotte", label: t("Fahrzeuge und Fahrten") }, { href: "/flotte/live", label: t("Live-Karte") }]
+    ? [{ href: "/flotte", label: t("Fahrzeuge und Fahrten") }, { href: "/flotte/live", label: t("Live-Karte") }, ...(actorCan(actor, "fleet.manage") ? [{ href: "/flotte/tagesplan", label: t("Tagesplan") }] : [])]
     : [
         { href: "/organization", label: t("Firmendaten") },
         { href: "/organization/members", label: t("Team") },

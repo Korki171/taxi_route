@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-export type NavItem = { href: string; label: string; icon: keyof typeof ICON };
+export type NavItem = { href: string; label: string; icon: keyof typeof ICON; /** Ungelesenes */ count?: number };
 
 /** Zeichen der unteren Leiste am Handy, 24er-Raster, nur Linien. */
 const ICON = {
@@ -21,6 +21,32 @@ function Icon({ name }: { name: keyof typeof ICON }) {
   return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[name]} /></svg>;
 }
 
+/** Aufklappfeld der Kopfzeile: schließt bei Seitenwechsel, Escape und Klick daneben. */
+export function usePopover() {
+  const path = usePathname();
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { ref.current?.removeAttribute("open"); }, [path]);
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape" || !ref.current?.open) return;
+      ref.current.removeAttribute("open");
+      ref.current.querySelector("summary")?.focus();
+    }
+    function onClick(e: MouseEvent) {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.removeAttribute("open");
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("click", onClick);
+    };
+  }, []);
+  return ref;
+}
+
+const Count = ({ n }: { n?: number }) => (n ? <span className="nav-count">{n}</span> : null);
+
 /** Längster passender Pfad gewinnt; Unterseiten zählen zu ihrem Bereich. */
 function currentHref(items: NavItem[], path: string) {
   const base = (h: string) => h.split("?")[0];
@@ -33,47 +59,34 @@ function currentHref(items: NavItem[], path: string) {
  * Hauptnavigation der App. Auf breiten Bildschirmen eine Zeile mit Unterstrich unter der aktiven
  * Seite, darunter faltet sie sich in ein Menü, das die ganze Breite einnimmt (Fahrer am Handy).
  */
-export function ShellNav({ items, name, scope, labels, children }: {
+export function ShellNav({ items, name, scope, bell, labels, children }: {
   items: NavItem[];
   name: string;
   scope?: string;
+  bell?: React.ReactNode;
   labels: { nav: string; menu: string; more: string; close: string; account: string };
   children: React.ReactNode;
 }) {
   const path = usePathname();
   const current = currentHref(items, path);
   const [open, setOpen] = useState(false);
-  const account = useRef<HTMLDetailsElement>(null);
+  const account = usePopover();
 
+  useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
-    setOpen(false);
-    account.current?.removeAttribute("open");
-  }, [path]);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      account.current?.removeAttribute("open");
-    }
-    function onClick(e: MouseEvent) {
-      if (account.current?.open && !account.current.contains(e.target as Node)) account.current.removeAttribute("open");
-    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("click", onClick);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("click", onClick);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   const links = items.map((i) => (
-    <Link key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}>{i.label}</Link>
+    <Link key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}>{i.label}<Count n={i.count} /></Link>
   ));
 
   return (
     <>
       <nav className="shell-nav" aria-label={labels.nav}>{links}</nav>
+      {bell}
       <details className="shell-account" ref={account}>
         <summary aria-label={labels.account}>
           <span className="who-name">{name}</span>
@@ -94,7 +107,7 @@ export function ShellNav({ items, name, scope, labels, children }: {
       {items.length > 1 && (
         <nav className="dock" aria-label={labels.nav}>
           {items.slice(0, 4).map((i) => (
-            <Link key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}><Icon name={i.icon} />{i.label}</Link>
+            <Link key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}><Icon name={i.icon} />{i.label}<Count n={i.count} /></Link>
           ))}
           <button type="button" aria-expanded={open} aria-controls="shell-sheet" onClick={() => { setOpen((o) => !o); window.scrollTo({ top: 0 }); }}><Icon name="more" />{open ? labels.close : labels.more}</button>
         </nav>
