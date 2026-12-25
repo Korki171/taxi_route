@@ -16,11 +16,11 @@ export async function Route({ from, to, href }: { from: string; to: string; href
   return href ? <Link href={href} className="route">{text}</Link> : <span className="route">{text}</span>;
 }
 
-export async function PlaceSelect({ name, defaultValue, required, emptyLabel }: { name: string; defaultValue?: string; required?: boolean; emptyLabel?: string }) {
+export async function PlaceSelect({ name, defaultValue, required, emptyLabel, label }: { name: string; defaultValue?: string; required?: boolean; emptyLabel?: string; label?: string }) {
   const { t, f } = await getI18n();
   const regions = [...new Set(PLACES.map((p) => p.region))];
   return (
-    <select name={name} defaultValue={defaultValue ?? ""} required={required}>
+    <select name={name} defaultValue={defaultValue ?? ""} required={required} aria-label={label}>
       <option value="">{emptyLabel ?? t("Bitte wählen")}</option>
       {regions.map((r) => (
         <optgroup key={r} label={t(REGION_LABEL[r] ?? r)}>

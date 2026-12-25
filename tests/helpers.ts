@@ -27,6 +27,7 @@ export function orgInput(type: "TRANSPORT_COMPANY" | "TRAVEL_AGENCY", name?: str
 
 export async function register(type: "TRANSPORT_COMPANY" | "TRAVEL_AGENCY", name?: string) {
   const { user, organization } = await registerOrganization(orgInput(type, name));
+  await db.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
   return { user, org: organization, actor: (await loadActor(user.id, organization.id)) as OrgActor };
 }
 

@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { ORG_TYPE_LABEL, ROLE_LABEL } from "@/lib/labels";
 import type { Actor } from "@/server/authz/context";
 import { actorCan } from "@/server/authz/context";
-import { logoutAction, setTwoFactorAction, switchOrgAction } from "@/app/actions";
+import { logoutAction, resendVerificationAction, setTwoFactorAction, switchOrgAction } from "@/app/actions";
 import { getI18n } from "@/server/i18n";
 import { listNotifications } from "@/server/services/inbox";
 import { Bell } from "./Bell";
@@ -78,6 +78,7 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
                 <span>{me?.twoFactorEmail ? t("Anmeldung mit E-Mail-Code: an") : t("Anmeldung mit E-Mail-Code: aus")}</span>
                 <SubmitButton className="link">{me?.twoFactorEmail ? t("Ausschalten") : t("Einschalten")}</SubmitButton>
               </form>
+              <Link href="/konto">{t("Mein Konto")}</Link>
               <div className="acct-row">
                 <LangSwitch path={path ?? "/dashboard"} />
                 <form action={logoutAction}>
@@ -89,6 +90,12 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
         </div>
       </header>
       <main id="main" className={narrow ? "app narrow" : "app"}>
+        {!actor.emailVerified && (
+          <form action={resendVerificationAction} className="flash verify">
+            <span>{t("Bitte bestätigen Sie Ihre E-Mail-Adresse. Der Link liegt in Ihrem Postfach.")}</span>
+            <SubmitButton className="link">{t("Link erneut senden")}</SubmitButton>
+          </form>
+        )}
         {children}
         <nav className="footer-links app-foot" aria-label={t("Website und Rechtliches")}>
           <Link href="/">{t("Zur Website")}</Link>

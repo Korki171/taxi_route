@@ -43,6 +43,7 @@ async function org(type: OrganizationType, name: string, person: string, email: 
     user: { name: person, email, password: PASSWORD },
     organization: { type, name, street: "Demostraße 1", postalCode, city, country: "AT", email, phone: "+43 512 000 000" },
   });
+  await db.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
   const caps = type === "TRANSPORT_COMPANY" ? (["TRANSPORT_PROVIDER", "TRANSFER_BOOKER"] as const) : (["TRANSFER_BOOKER"] as const);
   for (const capability of caps) {
     await db.organizationCapability.upsert({
@@ -226,7 +227,7 @@ async function main() {
 }
 
 async function driver(company: OrgActor, name: string, email: string) {
-  const user = await db.user.create({ data: { name, email, passwordHash: await hashPassword(PASSWORD) } });
+  const user = await db.user.create({ data: { name, email, passwordHash: await hashPassword(PASSWORD), emailVerifiedAt: new Date() } });
   await db.membership.create({ data: { userId: user.id, organizationId: company.org.id, role: "DRIVER", trackingConsentAt: new Date() } });
   return (await loadActor(user.id, company.org.id)) as OrgActor;
 }

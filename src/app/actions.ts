@@ -23,6 +23,7 @@ import {
   revokeInvitation,
 } from "@/server/services/members";
 import { addLocation, removeLocation, requestCapabilityReview, updateOrganizationProfile, updateTransportProfile } from "@/server/services/organizations";
+import { confirmEmail, deleteAccount, sendEmailVerification } from "@/server/services/account";
 import { registerOrganization, registerQuick } from "@/server/services/registration";
 import { createVehicle, publishCapacity, setCapacityStatus, setVehicleActive } from "@/server/services/fleet";
 import { assignBooking } from "@/server/services/dispatch";
@@ -81,6 +82,7 @@ export async function registerAction(fd: FormData) {
       user: { name: str(fd, "userName"), email: str(fd, "userEmail"), password: str(fd, "password") },
       organization: { type: str(fd, "type"), ...formObject(fd, ORG_FIELDS) },
     });
+    await sendEmailVerification(user.id);
     const s = await createSession(user.id, organization.id);
     await setSessionCookie(s.token, s.expiresAt);
     return "/dashboard";
@@ -97,6 +99,7 @@ export async function quickRegisterAction(fd: FormData) {
       company: str(fd, "company"), name: str(fd, "name"), city: str(fd, "city"),
       phone: str(fd, "phone"), email: str(fd, "email"), password: str(fd, "password"),
     });
+    await sendEmailVerification(user.id);
     const s = await createSession(user.id, organization.id);
     await setSessionCookie(s.token, s.expiresAt);
     return next || "/dashboard";
@@ -155,6 +158,32 @@ export async function resetPasswordAction(token: string, fd: FormData) {
   });
 }
 
+export async function confirmEmailAction(token: string) {
+  await runAction(`/email-bestaetigen/${token}`, async () => {
+    const ip = await clientIp();
+    if (ip) await rateLimit(`verify:ip:${ip}`, 30, 60);
+    await confirmEmail(token);
+    return withParam((await getSession()) ? "/dashboard" : "/login", "ok", "E-Mail-Adresse bestätigt.");
+  });
+}
+
+export async function resendVerificationAction() {
+  await runAction("/dashboard", async () => {
+    const actor = await getActor();
+    if (!actor) throw invalid("Bitte melden Sie sich an.");
+    await sendEmailVerification(actor.userId);
+    return withParam("/dashboard", "ok", "Wir haben Ihnen einen neuen Link geschickt.");
+  });
+}
+
+export async function deleteAccountAction(fd: FormData) {
+  await runAction("/konto", async () => {
+    await deleteAccount(await getActor(), { password: str(fd, "password") });
+    await clearSessionCookie();
+    return withParam("/login", "ok", "Ihr Konto wurde gelöscht.");
+  });
+}
+
 export async function logoutAction() {
   const token = await getSessionToken();
   if (token) await invalidateSession(token);
@@ -190,6 +219,7 @@ export async function registerViaInvitationAction(token: string, fd: FormData) {
       name: str(fd, "name"),
       password: str(fd, "password"),
     });
+    await sendEmailVerification(user.id);
     const s = await createSession(user.id, organizationId);
     await setSessionCookie(s.token, s.expiresAt);
     return "/dashboard";

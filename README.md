@@ -3,7 +3,7 @@
 **Transferborsa** ist eine B2B-Transferbörse für Taxi- und Transferunternehmen, Reisebüros, Hotels und
 Reiseveranstalter. Unter dem Motto **„Abgeben. Übernehmen.“** stellen Betriebe Fahrten ein, die sie selbst
 nicht fahren können, und andere übernehmen sie. Das vermeidet Leerfahrten und abgelehnte Anfragen.
-Startregion ist Tirol ↔ Flughafen München, die App ist auf Deutsch und Englisch verfügbar.
+Startregion ist Tirol ↔ Flughafen München, die App ist auf Deutsch, Englisch, Türkisch und Bosnisch verfügbar.
 
 Live: <https://www.transferborsa.com>
 
@@ -136,6 +136,9 @@ Es gehören keine Geheimnisse ins Repository. Lokal in `.env`, in Produktion in 
 | `FIREBASE_SERVICE_ACCOUNT` | optional | JSON des Firebase-Dienstkontos für Mitteilungen an die native Fahrer-App (siehe `mobile/README.md`). |
 | `EMAIL_FROM` | optional | Absender, z. B. `Transferborsa <noreply@transferborsa.com>` (Domain bei Resend verifizieren). |
 | `APP_URL` | optional | Öffentliche Adresse für Links in E-Mails, z. B. `https://www.transferborsa.com`. Ohne Angabe wird die Vercel-Produktions-Domain verwendet. |
+| `CRON_SECRET` | empfohlen | Schützt `/api/cron/escalate`; gleicher Wert in Vercel und GitHub. |
+| `ALERT_EMAIL` | optional | Empfänger für Fehlermeldungen. Ohne Angabe die Plattformadmins. |
+| `WEB_ANALYTICS` | optional | `1` lädt Vercel Analytics und Speed Insights auf den öffentlichen Seiten. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | nur beim Seed | Zugangsdaten des Plattformadmins (Passwort mind. 12 Zeichen). |
 | `SEED_DEMO` | nur beim Seed | `1` legt zusätzlich Demo-Konten an. |
 
@@ -159,6 +162,8 @@ Das Projekt ist für Vercel vorbereitet (`vercel-build`, `postinstall: prisma ge
 3. Plattformadmin einmalig mit `npm run db:seed` gegen die Produktionsdatenbank anlegen.
 4. Für E-Mails `RESEND_API_KEY`, `EMAIL_FROM` und `APP_URL` setzen und die Domain bei Resend verifizieren.
 5. Domain in Vercel hinzufügen (Apex leitet auf `www` um).
+
+Überwachung, Rollback, Datensicherung und Schlüsselwechsel: [docs/BETRIEB.md](docs/BETRIEB.md)
 
 Jeder Push auf `main` wird automatisch deployt, Pull Requests bekommen eine Vorschau.
 

@@ -173,7 +173,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
           )}
           {locations.length < MAX_LOCATIONS && (
             <form action={addLocationAction} className="actions-row">
-              <PlaceSelect name="placeId" required emptyLabel={t("Ort wählen")} />
+              <PlaceSelect name="placeId" label={t("Ort")} required emptyLabel={t("Ort wählen")} />
               <SubmitButton className="secondary">{t("Standort hinzufügen")}</SubmitButton>
             </form>
           )}

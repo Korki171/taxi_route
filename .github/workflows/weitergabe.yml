@@ -17,10 +17,16 @@ concurrency:
 jobs:
   weitergabe:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
+      # Schlägt ein Schritt fehl, schickt GitHub eine E-Mail: das ist zugleich die Überwachung der Website.
+      - name: Website und Datenbank erreichbar
+        run: curl --fail --silent --show-error --retry 2 --retry-delay 10 --max-time 20 "${APP_URL}/api/health"
+        env:
+          APP_URL: ${{ vars.APP_URL || 'https://www.transferborsa.com' }}
       - name: Fällige Aufträge weitergeben
-        run: curl --fail --silent --show-error --max-time 60 -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${APP_URL}/api/cron/escalate"
+        run: |
+          curl --fail --silent --show-error --max-time 60 -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${APP_URL}/api/cron/escalate"
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: ${{ vars.APP_URL || 'https://www.transferborsa.com' }}

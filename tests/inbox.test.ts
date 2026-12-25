@@ -67,7 +67,7 @@ describe("Tagesplan", () => {
     const taxi = await verifiedTaxi("Taxi B");
     const other = await verifiedTaxi("Taxi C");
     const day = toLocalInput(addDays(new Date(), 3)).slice(0, 10);
-    const req = await createTransferRequest(agency.actor, requestInput({ priceMode: "FIXED", pickupAt: `${day}T00:15` }));
+    const req = await createTransferRequest(agency.actor, requestInput({ priceMode: "FIXED", pickupAt: fromLocalInput(`${day}T00:15`)!.toISOString() }));
     expect(req.pickupAt).toEqual(fromLocalInput(`${day}T00:15`));
     await takeFixedPriceRequest(taxi.actor, req.id);
 
