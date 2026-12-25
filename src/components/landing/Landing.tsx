@@ -28,6 +28,13 @@ const AUDIENCE: [string, string][] = [
   ["Alle Geprüften", "Übernimmt kein Partner, geht die Fahrt an alle geprüften Unternehmen der Börse. Auf Wunsch sofort."],
 ];
 
+/** Beispielfahrten aus drei Jahreszeiten; Bildnachweise im Footer und in docs/BILDNACHWEISE.md. */
+const YEAR = [
+  { src: "/landing/flughafen.webp", w: 1400, h: 853, alt: "Reisende mit Skitasche und Koffern am Check-in im Flughafen München", kind: "Flughafenfahrt", trip: "Flughafen München → St. Anton, 6 Personen mit Skigepäck" },
+  { src: "/landing/innsbruck-hofgasse.jpg", w: 1200, h: 801, alt: "Hofgasse in der Innsbrucker Altstadt an einem sonnigen Tag", kind: "Ausflug", trip: "Seefeld → Innsbruck Altstadt und zurück, 14 Personen" },
+  { src: "/landing/kufstein.webp", w: 1400, h: 1037, alt: "Beleuchtete Festung Kufstein bei Nacht", kind: "Firmenfeier", trip: "Kufstein → Wörgl, 23:30 Uhr, 8 Personen" },
+];
+
 const FAQ: [string, string][] = [
   [
     "Wer prüft die Unternehmen?",
@@ -51,13 +58,38 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /* ---------- Oberflächen als HTML, nicht als Bild: bleiben scharf und übersetzbar (data-ui) ---------- */
 
-function Confirmation({ t }: { t: T }) {
+/** Fünf Sterne, der letzte zu vier Fünfteln gefüllt (4,8). */
+function Stars() {
+  const star = "M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z";
+  return (
+    <svg className="hp-stars" viewBox="0 0 130 24" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => <path key={i} d={star} transform={`translate(${i * 26} 0)`} fill="var(--stone-2)" />)}
+      <clipPath id="hp-stars-on"><rect width="123" height="24" /></clipPath>
+      <g clipPath="url(#hp-stars-on)">{[0, 1, 2, 3, 4].map((i) => <path key={i} d={star} transform={`translate(${i * 26} 0)`} fill="var(--taxi)" />)}</g>
+    </svg>
+  );
+}
+
+/** Nächster Samstag, frühestens in einer Woche: das Beispiel liegt so nie in der Vergangenheit. */
+function exampleDay(locale: string, now = new Date()) {
+  const d = new Date(now);
+  d.setUTCDate(d.getUTCDate() + 7 + ((6 - d.getUTCDay() + 7) % 7));
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-AT", { timeZone: "UTC", ...o }).format(d);
+  const month = d.getUTCMonth();
+  return {
+    label: locale === "en" ? part({ weekday: "short", day: "numeric", month: "short" }) : `${part({ weekday: "short" }).replace(".", "")} ${part({ day: "2-digit", month: "2-digit" })}`,
+    /** Dezember bis April: Skigepäck gehört dazu */
+    ski: month === 11 || month <= 3,
+  };
+}
+
+function Confirmation({ t, day, ski }: { t: T; day: string; ski: boolean }) {
   const rows: [string, string][] = [
     ["Strecke", "Flughafen München → Kitzbühel"],
-    ["Abholung", "Sa 15.11., 11:00 Uhr"],
+    ["Abholung", `${day}, ${t("11:00 Uhr")}`],
     ["Flug", "OS 112, Landung 10:05"],
     ["Fahrgäste", "6 Personen"],
-    ["Gepäck", "6 Koffer, 4 Paar Ski"],
+    ["Gepäck", ski ? "6 Koffer, 4 Paar Ski" : "6 Koffer"],
     ["Fahrzeug", "Kleinbus"],
     ["Preis", "310 € Festpreis"],
     ["Storno", "bis 24 h vorher kostenlos"],
@@ -65,7 +97,7 @@ function Confirmation({ t }: { t: T }) {
   return (
     <div className="hp-paper" data-ui aria-label={t("Beispiel: Bestätigung als PDF")}>
       <Logo className="hp-paper-logo" aria-hidden="true" />
-      <p className="hp-paper-head"><b>{t("Buchungsbestätigung")}</b><span>TB-2411-0187</span></p>
+      <p className="hp-paper-head"><b>{t("Buchungsbestätigung")}</b><span>B-000187</span></p>
       <dl>
         {rows.map(([k, v]) => (
           <div key={k}><dt>{t(k)}</dt><dd>{t(v)}</dd></div>
@@ -85,26 +117,27 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
   // Ohne Wahl folgt die Seite dem Gerät; „hell“ oder „dunkel“ nur, wenn der Besucher es oben eingestellt hat.
   const theme = themeFromCookie((await cookies()).get("hp-theme")?.value);
   const plan = PLANS[0];
-  const figure = (plan.priceCents / 100).toLocaleString(locale === "en" ? "en-GB" : "de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const { label: day, ski } = exampleDay(locale);
+  const euro = (cents: number) => `${(cents / 100).toLocaleString(locale === "en" ? "en-GB" : "de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
   const rt = (s: string) => s.split(" → ").map((x) => t(x)).join(" → ");
   const registerHref = appHref ?? "/register?type=TRANSPORT_COMPANY";
   const claim = {
     free: t("Frei"), busy: t("Besetzt"), open: t("Offen"), taken: t("Vergeben"),
-    route: rt("Flughafen München → Kitzbühel"), when: `${t("Sa 15.11.")} · ${t("11:00 Uhr")} · ${t("Flug OS 112")}`,
-    load: t("6 Personen · 6 Koffer · 4 Paar Ski · Kleinbus"), price: "310 €", fixed: t("Festpreis"),
+    route: rt("Flughafen München → Kitzbühel"), when: `${day} · ${t("11:00 Uhr")} · ${t("Flug OS 112")}`,
+    load: t(ski ? "6 Personen · 6 Koffer · 4 Paar Ski · Kleinbus" : "6 Personen · 6 Koffer · Kleinbus"), price: "310 €", fixed: t("Festpreis"),
     claim: t("Zum Festpreis übernehmen"), by: t("Übernommen von {name}.", { name: "Alpen Taxi Innsbruck" }),
     gone: t("Für alle anderen ist die Fahrt weg."), reset: t("Zurücksetzen"), hint: t("Probieren Sie es aus: Die Fahrt übernehmen."),
   };
   const relay = {
     stages: AUDIENCE.map(([who]) => t(who)) as [string, string, string],
-    route: claim.route, when: `${t("Sa 15.11.")} · ${t("11:00 Uhr")}`, price: "310 €",
+    route: claim.route, when: `${day} · ${t("11:00 Uhr")}`, price: "310 €",
     open: t("Offen"), taken: t("Vergeben"), free: t("Frei"), busy: t("Besetzt"),
     summary: t("Beispiel: Die Fahrt geht zuerst an die eigenen Fahrer, dann an drei Partner, dann an alle geprüften Unternehmen. Eines übernimmt."),
   };
   const steps: [string, string, string, string][] = [
     ["Frei", "Abgeben", "Sie stellen die Fahrt einmal ein, mit Zeit, Gepäck und Festpreis. Alle geprüften Kollegen sehen sie.", "Taxi Hofer · 310 € Festpreis"],
     ["Besetzt", "Übernehmen", "Der erste Kollege mit freiem Wagen übernimmt. Für alle anderen ist die Fahrt weg.", "Alpen Taxi Innsbruck"],
-    ["Bestätigt", "Bestätigen", "Preis, Flug, Gepäck und Stornobedingungen stehen in einer Bestätigung als PDF.", "TB-2411-0187"],
+    ["Bestätigt", "Bestätigen", "Preis, Flug, Gepäck und Stornobedingungen stehen in einer Bestätigung als PDF.", "B-000187"],
     ["Erledigt", "Fahren", "Die Fahrt ist gefahren. Beide Seiten sehen denselben Stand.", "beide Seiten"],
   ];
   return (
@@ -119,7 +152,7 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
           <LangSwitch path="/" className="hp-lang" />
           <ThemeToggle initial={theme} labels={{ auto: t("Darstellung: nach Gerät"), light: t("Darstellung: hell"), dark: t("Darstellung: dunkel") }} nextLabel={t("Klick wechselt zu")} />
           {/* Immer sichtbar, auch am Handy: angemeldet direkt in die App, sonst zur Anmeldung */}
-          <Link href={appHref ?? "/login"} className="hp-btn hp-btn-head">{t("Zur App")}</Link>
+          <Link href={appHref ?? "/login"} className="hp-btn hp-btn-head">{appHref ? t("Zur App") : t("Anmelden")}</Link>
         </nav>
       </header>
 
@@ -158,7 +191,7 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
                 <Link href={registerHref} className="hp-btn">{appHref ? t("Zur App") : t("Unternehmen registrieren")}</Link>
               </div>
             </div>
-            <Confirmation t={t} />
+            <Confirmation t={t} day={day} ski={ski} />
           </div>
         </section>
 
@@ -179,17 +212,63 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
           <PartnerRelay L={relay} />
         </section>
 
-        {/* Preis: die Zahl als Tafelziffern, auf grauer Fläche */}
-        <section className="hp-box hp-field hp-price" aria-labelledby="hp-preis">
-          <h2 id="hp-preis">{t("Ein Preis für alle Fahrten.")}</h2>
-          <div className="hp-price-grid">
-            <p className="hp-price-sign"><span className="hp-sr">{t("Ab")} {figure} € {t("im Monat.")}</span><span aria-hidden="true"><TaxiSign label={`${figure} €`} tone="free" size="m" /></span></p>
+        {/* Vertrauen: wer übernimmt, und wie man von passenden Fahrten erfährt */}
+        <section className="hp-box" aria-labelledby="hp-vertrauen">
+          <h2 id="hp-vertrauen">{t("Sie wissen, wer fährt. Und erfahren, was passt.")}</h2>
+          <div className="hp-pair">
             <div>
-              <p><b>{t("Ab")} {figure} € {t("im Monat.")}</b> {t("Fester Monatspreis per Rechnung für Taxi- und Transferunternehmen. Für Reisebüros und Hotels ist die Nutzung kostenlos.")}</p>
-              <ul>{plan.features.slice(0, 4).map((f) => <li key={f}>{t(f)}</li>)}</ul>
+              <div className="hp-rate" data-ui aria-label={t("Beispiel: Bewertung eines Unternehmens")}>
+                <p className="hp-rate-top"><b>Alpen Taxi Innsbruck</b><span>{t("Konzession geprüft")}</span></p>
+                <p className="hp-rate-avg"><span className="hp-d">{locale === "en" ? "4.8" : "4,8"}</span> <span className="hp-sr">{t("{n} von 5", { n: locale === "en" ? "4.8" : "4,8" })}</span><Stars /></p>
+                <p className="hp-ride-meta">{t("aus {n} Bewertungen", { n: 12 })} · {t("{n} Fahrten", { n: 34 })}</p>
+              </div>
+              <h3>{t("Bewertet wird nur nach einer gefahrenen Fahrt")}</h3>
+              <p>{t("Beide Seiten bewerten einander, zum Beispiel Pünktlichkeit und Kommunikation. Sichtbar wird es erst, wenn beide fertig sind. Kommentare sehen nur die zwei Unternehmen, alle anderen sehen die Sterne.")}</p>
+            </div>
+            <div>
+              <div className="hp-alarm" data-ui aria-label={t("Beispiel: Mitteilung zu einer gespeicherten Strecke")}>
+                <p className="hp-alarm-app"><Logo className="hp-paper-logo" aria-hidden="true" /><span>{t("gerade eben")}</span></p>
+                <p className="hp-relay-route">{t("Neuer Auftrag")}: {rt("Innsbruck → Flughafen München")}</p>
+                <p className="hp-ride-meta">{day} · {t("{n} Personen", { n: 3 })} · {t("Festpreis")} 240 €</p>
+                <p className="hp-alarm-acts" aria-hidden="true"><span>{t("Übernehmen")}</span><span>{t("Ansehen")}</span></p>
+              </div>
+              <h3>{t("Ihre Strecken melden sich")}</h3>
+              <p>{t("Speichern Sie Strecken, die Sie oft fahren. Kommt eine passende Fahrt in die Börse, erhalten Sie eine Mitteilung aufs Handy und auf Wunsch eine E-Mail.")}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Das ganze Jahr: drei Fotos aus der Gegend, jedes mit einer Beispielfahrt */}
+        <section className="hp-box" aria-labelledby="hp-jahr">
+          <h2 id="hp-jahr">{t("Im Winter zum Lift, im Sommer zur Hochzeit.")}</h2>
+          <p className="hp-year-lead">{t("Flughafen, Ausflug, Firmenfeier, Hochzeit, Schule oder Verein: In der Börse stehen Fahrten für das ganze Jahr.")}</p>
+          <ul className="hp-year">
+            {YEAR.map((x) => (
+              <li key={x.src}>
+                <figure>
+                  <Photo src={x.src} alt={t(x.alt)} w={x.w} h={x.h} />
+                  <figcaption><b>{t(x.kind)}</b> <span>{t(x.trip)}</span></figcaption>
+                </figure>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Preis: die Zahl als Tafelziffern, daneben alle Stufen nach Flottengröße */}
+        <section className="hp-box hp-field hp-price" aria-labelledby="hp-preis">
+          <h2 id="hp-preis">{t("Ein fester Preis im Monat, je nach Flotte.")}</h2>
+          <div className="hp-price-grid">
+            <p className="hp-price-sign"><span className="hp-sr">{t("Ab")} {euro(plan.priceCents)} {t("im Monat.")}</span><span aria-hidden="true"><TaxiSign label={`${t("ab")} ${euro(plan.priceCents)}`} tone="free" size="m" /></span></p>
+            <div>
+              <dl className="hp-tiers">
+                {PLANS.map((p) => (
+                  <div key={p.id}><dt>{t(p.features[0])}</dt><dd>{euro(p.priceCents)}</dd></div>
+                ))}
+              </dl>
+              <p>{t("Pro Monat und netto, per Rechnung. Jede Fahrt ist inklusive. Für Reisebüros und Hotels ist die Nutzung kostenlos.")}</p>
               <div className="hp-act">
-                <Link href="/register?type=TRANSPORT_COMPANY" className="hp-btn">{t("Unternehmen registrieren")}</Link>
-                <Link href="/preise" className="hp-link">{t("Preise")}</Link>
+                <Link href={registerHref} className="hp-btn">{appHref ? t("Zur App") : t("Unternehmen registrieren")}</Link>
+                <Link href="/preise" className="hp-link">{t("Alle Leistungen ansehen")}</Link>
               </div>
             </div>
           </div>

@@ -1,6 +1,6 @@
 # Bildnachweise Startseite
 
-**Stand 2026-11-10 (Redesign „Weitergabe“):** Die Startseite nutzt vier frei verwendbare Fotos aus `public/landing/tirol/` (alle CC0, Quellen in `public/landing/tirol/credits.json`): `st-anton-gipfel.jpg` (Jonathan Bean, Unsplash), `arlberg-gipfel.jpg` (Erich Fend), `mayrhofen-abend.jpg` (Linas Bam, Unsplash) und `innsbruck-hofgasse.jpg` (Leonhard Lenz, Wikimedia Commons). Die Namensnennung steht trotz CC0 im Fuß in `src/components/landing/Landing.tsx`. Die älteren Fotos unten liegen weiter in `public/landing/` und sind aktuell nicht eingebaut; wird eines wieder verwendet, gehört die Namensnennung (CC BY-SA) in den Fuß.
+**Stand 2026-12-25:** Die Startseite nutzt vier Fotos: `welt/mathon-ischgl-winter.jpg` (KrauS, CC BY 3.0), `flughafen.webp` (Usien, CC BY-SA 3.0), `kufstein.webp` (Mb-tirol, CC BY-SA 3.0) und `innsbruck-hofgasse.jpg` (Leonhard Lenz, CC0, verkleinert aus `tirol/`). Die Nachweise mit Links stehen im Fuß (`CREDITS` in `src/components/landing/SiteFooter.tsx`). Wird ein weiteres Foto eingebaut, gehört es dort dazu.
 
 Alle Bilder in `public/landing/` sind frei verwendbar (auch kommerziell). Lizenzen mit Namensnennung (CC BY-SA) werden im Fuß der Startseite genannt. Beim Austausch eines Bildes diese Liste und den Fuß in `src/components/landing/Landing.tsx` mitpflegen.
 

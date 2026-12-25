@@ -3,6 +3,14 @@ import "./footer.css";
 import { NightRoad } from "./NightRoad";
 import { Logo } from "../Logo";
 
+/** Nachweise der Fotos auf der Startseite (auch in docs/BILDNACHWEISE.md). */
+const CREDITS = [
+  { what: "Mathon", by: "KrauS", license: "CC BY 3.0", licenseUrl: "https://creativecommons.org/licenses/by/3.0", page: "https://commons.wikimedia.org/wiki/File:Ski_Bus_-_Mathon_-_Ischgl_-_Austria_-_Tirol_-_panoramio.jpg" },
+  { what: "Flughafen München", by: "Usien", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0", page: "https://commons.wikimedia.org/w/index.php?curid=14386656" },
+  { what: "Kufstein", by: "Mb-tirol", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0", page: "https://commons.wikimedia.org/w/index.php?curid=163989" },
+  { what: "Innsbruck", by: "Leonhard Lenz", license: "CC0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/", page: "https://commons.wikimedia.org/wiki/File:Hofgasse_Innsbruck_2023-09-26_01.jpg" },
+];
+
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /**
@@ -71,7 +79,12 @@ export function SiteFooter({ t, loggedIn }: { t: T; loggedIn: boolean }) {
           ))}
         </nav>
         <p className="mf-end">© 2026 Transferborsa · Innsbruck</p>
-        <p className="mf-credits">{t("Foto via Wikimedia Commons: KrauS (CC BY 3.0).")}</p>
+        <p className="mf-credits">
+          {t("Fotos, zugeschnitten, via Wikimedia Commons:")}{" "}
+          {CREDITS.map((c, i) => (
+            <span key={c.page}>{i > 0 && " · "}<a href={c.page} target="_blank" rel="noopener">{t(c.what)}</a>, {c.by} (<a href={c.licenseUrl} target="_blank" rel="noopener">{c.license}</a>)</span>
+          ))}
+        </p>
       </div>
     </footer>
   );
