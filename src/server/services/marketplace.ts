@@ -3,6 +3,7 @@ import { Prisma as P } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { isCancelClosed, noShowAllowedFrom } from "@/lib/cancellation";
+import { addDays, toLocalInput } from "@/lib/format";
 import { MAX_HANDOFF_SHARE_PERCENT, splitHandoff } from "@/lib/handoff";
 import { estimateMinutes, getPlace, haversineKm, isPlaceId, PLACES, type Place } from "@/lib/places";
 import { actorCan, requirePermission, type Actor, type OrgActor } from "../authz/context";
@@ -203,9 +204,35 @@ function requestFields(d: z.infer<typeof transferRequestSchema>) {
   };
 }
 
+/** Höchstzahl Fahrten einer Serie */
+export const MAX_SERIES = 20;
+const seriesSchema = z.object({
+  repeat: z.preprocess((v) => (v === "" || v == null ? "ONCE" : v), z.enum(["ONCE", "DAILY", "WEEKDAYS", "WEEKLY"])),
+  repeatCount: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(2, "Eine Serie hat 2 bis 20 Fahrten.").max(MAX_SERIES, "Eine Serie hat 2 bis 20 Fahrten.").optional()),
+});
+
+/** Abstand jeder Fahrt zur ersten in Tagen. Montag bis Freitag überspringt nur Wochenenden, der erste Termin gilt immer. */
+export function seriesOffsets(first: Date, repeat: z.infer<typeof seriesSchema>["repeat"], count: number) {
+  if (repeat === "ONCE") return [0];
+  const days = [0];
+  for (let n = 1; days.length < count; n++) {
+    if (repeat === "WEEKLY" && n % 7 !== 0) continue;
+    if (repeat === "WEEKDAYS" && [0, 6].includes(new Date(`${toLocalInput(addDays(first, n)).slice(0, 10)}T00:00:00Z`).getUTCDay())) continue;
+    days.push(n);
+  }
+  return days;
+}
+
 export async function createTransferRequest(actor: Actor | null, input: unknown) {
+  return (await createTransferSeries(actor, input))[0];
+}
+
+/** Auftrag einstellen, auf Wunsch als Serie: jede Fahrt ist danach ein eigener Auftrag. Alle oder keine werden angelegt. */
+export async function createTransferSeries(actor: Actor | null, input: unknown) {
   requirePermission(actor, "transfers.request");
   const d = parse(transferRequestSchema, input);
+  const series = parse(seriesSchema, input);
+  if (series.repeat !== "ONCE" && !series.repeatCount) throw invalid("Eine Serie hat 2 bis 20 Fahrten.");
   if (d.pickupAt <= new Date()) throw invalid("Die Abholzeit liegt in der Vergangenheit.");
   const invitees = await checkInvitees(actor, d.invitedOrgIds);
   if (d.visibility === "INVITED" && invitees.length === 0) throw invalid("Bitte mindestens ein Unternehmen auswählen");
@@ -215,12 +242,15 @@ export async function createTransferRequest(actor: Actor | null, input: unknown)
     throw invalid("Sie haben noch keine Partner. Bitte unter „Unternehmen“ Partner hinzufügen.");
   }
 
-  const created = await db.$transaction(async (tx) => {
+  const create = async (tx: Tx, days: number) => {
     const req = await tx.transferRequest.create({
       data: {
         requesterOrgId: actor.org.id,
         createdById: actor.userId,
         ...requestFields(d),
+        pickupAt: addDays(d.pickupAt, days),
+        flightArrivalAt: d.flightArrivalAt ? addDays(d.flightArrivalAt, days) : null,
+        quoteDeadline: d.quoteDeadline ? addDays(d.quoteDeadline, days) : null,
         visibility: d.visibility,
         audience,
         escalateAfterMinutes: audience === "MARKET" ? null : (d.escalateAfterMinutes ?? null),
@@ -241,8 +271,15 @@ export async function createTransferRequest(actor: Actor | null, input: unknown)
       await transferEvent(tx, req.id, "request.invited", { userId: actor.userId, orgId: actor.org.id }, { orgIds: invitees, count: invitees.length });
     }
     return req;
-  });
-  await notifyNewRequest(created.id).catch(notificationFailed);
+  };
+  const offsets = seriesOffsets(d.pickupAt, series.repeat, series.repeatCount ?? 1);
+  const created = await db.$transaction(async (tx) => {
+    const all = [];
+    for (const days of offsets) all.push(await create(tx, days));
+    return all;
+  }, { timeout: 30_000 });
+  // Eine Mitteilung für die ganze Serie, nicht eine je Fahrt
+  await notifyNewRequest(created[0].id, [], created.length).catch(notificationFailed);
   return created;
 }
 

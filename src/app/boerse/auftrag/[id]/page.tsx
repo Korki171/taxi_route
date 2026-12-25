@@ -430,6 +430,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           <p className="price-note">{t("Der Leistungsumfang ist zum Zeitpunkt der Vereinbarung festgehalten und ändert sich nicht mehr.")}</p>
           <div className="actions-row gap-top">
             <a href={`/api/bookings/${booking.id}/confirmation`} className="btn secondary" target="_blank" rel="noopener">{t("Auftragsbestätigung (PDF)")}</a>
+            {booking.status === "CONFIRMED" && <a href={`/api/bookings/${booking.id}/kalender`} className="btn secondary">{t("In den Kalender")}</a>}
             {cancelClosed && <a href={`/api/bookings/${booking.id}/storno-beleg`} className="btn secondary" target="_blank" rel="noopener">{t("Storno-Beleg (PDF)")}</a>}
             {trackUrl && (
               <>

@@ -31,7 +31,7 @@ import {
   cancelBooking,
   cancelTransferRequest,
   completeTrip,
-  createTransferRequest,
+  createTransferSeries,
   declineInvitation,
   disputeBooking,
   reportNoShow,
@@ -350,13 +350,16 @@ function orderInput(fd: FormData) {
 
 export async function createTransferRequestAction(fd: FormData) {
   await runAction("/boerse/neu", async () => {
-    const req = await createTransferRequest(await getActor(), {
+    const all = await createTransferSeries(await getActor(), {
       ...orderInput(fd),
+      ...formObject(fd, ["repeat", "repeatCount"]),
       visibility: str(fd, "visibility"),
       audience: str(fd, "audience"),
       escalateAfterMinutes: str(fd, "escalateAfterMinutes"),
       invitedOrgIds: fd.getAll("invitedOrgIds").slice(0, 21).map(String),
     });
+    if (all.length > 1) return withParam("/boerse?view=meine", "ok", "Serie veröffentlicht. Jede Fahrt steht hier als eigener Auftrag.");
+    const req = all[0];
     return withParam(`/boerse/auftrag/${req.id}`, "ok", req.visibility === "INVITED" ? "Anfrage an die ausgewählten Unternehmen geschickt." : "Auftrag veröffentlicht.");
   });
 }

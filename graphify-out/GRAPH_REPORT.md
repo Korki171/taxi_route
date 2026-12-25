@@ -1,17 +1,17 @@
 # Graph Report - taxi_route-paket1  (2026-12-25)
 
 ## Corpus Check
-- 224 files · ~120,657 words
+- 229 files · ~147,539 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 4, .css 3, .example 1)
 
 ## Summary
-- 1361 nodes · 5327 edges · 80 communities (63 shown, 17 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 41 edges (avg confidence: 0.86)
+- 1389 nodes · 5441 edges · 67 communities (49 shown, 18 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 42 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7efa3a82`
+- Built from commit: `d0d0dc12`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,12 +19,12 @@
 - 20261026102414_phase3_marketplace/migration.sql
 - mobile/package.json
 - "Organization"
-- marketplace.ts
+- notifications.ts
 - actions.ts
 - boerse/page.tsx
-- pdf/confirmation.ts
-- Landing.tsx
-- messages.ts
+- errors.ts
+- a/[token]/page.tsx
+- marketplace.ts
 - driver.ts
 - server/i18n.ts
 - 20261115230000_tenders/migration.sql
@@ -34,21 +34,19 @@
 - "Rating"
 - actorCan
 - vercel.json
-- partners.ts
+- tenders.test.ts
 - organization/page.tsx
 - 20261026110558_pilot_auth_ratelimit/migration.sql
-- price-guide.ts
-- errors.ts
+- @types/react-dom@^19.3.0
+- Actor
 - next.config.ts
 - native.ts
-- server/push.ts
+- billing.ts
 - Transferborsa
-- auth.ts
+- server/push.ts
 - lib/i18n.ts
-- matching.ts
 - LiveMap.tsx
 - Startseite (/)
-- invalid
 - "PushSubscription"
 - "QuoteInvitation"
 - test
@@ -56,48 +54,37 @@
 - "OrgBlock"
 - package.json
 - "BookingDocument"
-- tenders.ts
+- partners.ts
 - auftrag/[id]/page.tsx
-- notFound
-- validation.ts
-- ShiftTracker.tsx
-- notifications.ts
+- price-guide.ts
+- parse
+- package.json
+- tenders.ts
 - compilerOptions
-- members.ts
-- password-reset.ts
-- ratings.ts
+- tracking.ts
+- requirePermission
 - TrackLive.tsx
 - text-filter.ts
 - permissions.ts
-- rateLimit
 - dependencies
-- LegalPage
 - fahrer/page.tsx
-- places.ts
 - dispatch.ts
-- hashPassword
-- market.tsx
 - "OrgLocation"
-- package.json
-- storno-noshow.test.ts
-- format.ts
+- @types/web-push@^3.6.4
 - ShellNav.tsx
-- Transferborsa Fahrer-App (iOS und Android)
-- @types/react@^19.3.0
 - scripts
-- @types/react-dom@^19.3.0
 - CLAUDE.md
 - BILDNACHWEISE.md
 
 ## God Nodes (most connected - your core abstractions)
-1. `getI18n` - 135 edges
+1. `getI18n` - 137 edges
 2. `requirePermission()` - 123 edges
-3. `getActor()` - 93 edges
+3. `getActor()` - 95 edges
 4. `notFound()` - 79 edges
 5. `runAction()` - 71 edges
 6. `invalid()` - 63 edges
 7. `actorCan()` - 62 edges
-8. `db` - 60 edges
+8. `db` - 61 edges
 9. `next` - 57 edges
 10. `AppShell()` - 50 edges
 
@@ -108,16 +95,16 @@
   mobile/README.md → src/components/PushToggle.tsx
 - `Transferborsa Fahrer-App (iOS und Android)` --references--> `ShiftTracker()`  [INFERRED]
   mobile/README.md → src/components/ShiftTracker.tsx
-- `main()` --calls--> `submitQuote()`  [EXTRACTED]
-  prisma/demo-boerse.ts → src/server/services/marketplace.ts
-- `main()` --calls--> `acceptQuote()`  [EXTRACTED]
-  prisma/demo-boerse.ts → src/server/services/marketplace.ts
+- `at()` --calls--> `fromLocalInput()`  [EXTRACTED]
+  prisma/demo-boerse.ts → src/lib/format.ts
+- `at()` --calls--> `fromLocalInput()`  [EXTRACTED]
+  tests/series.test.ts → src/lib/format.ts
 
 ## Import Cycles
 - 2-file cycle: `src/server/notifications.ts -> src/server/services/marketplace.ts -> src/server/notifications.ts`
 - 3-file cycle: `src/server/notifications.ts -> src/server/services/marketplace.ts -> src/server/services/booking-extras.ts -> src/server/notifications.ts`
 
-## Communities (80 total, 17 thin omitted)
+## Communities (67 total, 18 thin omitted)
 
 ### Community 0 - "20261026102414_phase3_marketplace/migration.sql"
 Cohesion: 0.15
@@ -131,37 +118,37 @@ Nodes (30): appUrl, config, dependencies, @capacitor/android@^8.6.2, @capacitor-
 Cohesion: 0.17
 Nodes (20): "AuditEvent", AuditEvent_organizationId_createdAt_idx, "Invitation", Invitation_organizationId_idx, Invitation_tokenHash_key, "Membership", Membership_organizationId_idx, Membership_userId_organizationId_key (+12 more)
 
-### Community 3 - "marketplace.ts"
-Cohesion: 0.07
-Nodes (34): HANDOFF_SHARE_OPTIONS, HandoffSplit, MAX_HANDOFF_SHARE_PERCENT, splitHandoff(), acceptQuote(), BOARD_ORDER, BoardFilter, boardFilterSchema (+26 more)
+### Community 3 - "notifications.ts"
+Cohesion: 0.22
+Nodes (20): formatCents(), deliver(), localeOf(), note(), notifyBooked(), notifyBookingReturned(), notifyBookingStatus(), notifyDriverAssigned() (+12 more)
 
 ### Community 4 - "actions.ts"
 Cohesion: 0.07
-Nodes (86): acceptInvitationAction(), acceptQuoteAction(), addJobAlertAction(), addLocationAction(), addPartnerAction(), adminResolveRatingReportAction(), adminReviewCapabilityAction(), adminReviewDocumentAction() (+78 more)
+Nodes (96): acceptInvitationAction(), acceptQuoteAction(), addJobAlertAction(), addLocationAction(), addPartnerAction(), adminResolveRatingReportAction(), adminReviewCapabilityAction(), adminReviewDocumentAction() (+88 more)
 
 ### Community 5 - "boerse/page.tsx"
-Cohesion: 0.15
-Nodes (39): dynamic, generateMetadata(), Props, SharedRequestPage(), BoersePage(), BookingsView(), CapacityMarketView(), CHIP_HIDDEN (+31 more)
+Cohesion: 0.10
+Nodes (48): BoersePage(), BookingsView(), CapacityMarketView(), CHIP_HIDDEN, FILTER_KEYS, GROUPS, InvitationsView(), LIVE_VIEWS (+40 more)
 
-### Community 6 - "pdf/confirmation.ts"
-Cohesion: 0.16
-Nodes (16): GET(), GET(), share(), isCancelClosed(), MUTED, NAVY, ORANGE, renderConfirmationPdf() (+8 more)
+### Community 6 - "errors.ts"
+Cohesion: 0.06
+Nodes (45): RFC-5545, GET(), GET(), GET(), GET(), GET(), POST(), DELETE() (+37 more)
 
-### Community 7 - "Landing.tsx"
-Cohesion: 0.19
-Nodes (13): Home(), generateMetadata(), PreisePage(), HeroLights(), FAQ, Landing(), TRUST, USES (+5 more)
+### Community 7 - "a/[token]/page.tsx"
+Cohesion: 0.07
+Nodes (39): dynamic, generateMetadata(), Props, SharedRequestPage(), Datenschutz(), metadata, Impressum(), metadata (+31 more)
 
-### Community 8 - "messages.ts"
-Cohesion: 0.19
-Nodes (16): notifyNewMessage(), access(), addJobAlert(), alertSchema, canWrite(), listConversations(), listJobAlerts(), listThreads() (+8 more)
+### Community 8 - "marketplace.ts"
+Cohesion: 0.07
+Nodes (35): @prisma/client, Place, BOARD_ORDER, BoardFilter, boardFilterSchema, BOOKING_TO_REQUEST, BookingFrom, BookingTo (+27 more)
 
 ### Community 9 - "driver.ts"
-Cohesion: 0.17
-Nodes (12): POST(), openShift(), pointSchema, pointsSchema, POSITION_RETENTION_DAYS, POSITION_STALE_SECONDS, purgeOldPositions(), recordPositions() (+4 more)
+Cohesion: 0.10
+Nodes (32): at(), driver(), liveFleetDemo(), main(), org(), trail(), loadActor(), assignBooking() (+24 more)
 
 ### Community 10 - "server/i18n.ts"
-Cohesion: 0.16
-Nodes (20): next, InvitePage(), LoginCodePage(), LoginPage(), ForgotPasswordPage(), ResetPasswordPage(), RegisterPage(), QuickRegisterPage() (+12 more)
+Cohesion: 0.17
+Nodes (26): next, BillingPage(), InvitePage(), LoginCodePage(), LoginPage(), ForgotPasswordPage(), ResetPasswordPage(), RegisterPage() (+18 more)
 
 ### Community 11 - "20261115230000_tenders/migration.sql"
 Cohesion: 0.42
@@ -172,8 +159,8 @@ Cohesion: 0.43
 Nodes (7): Booking_driverId_idx, "DriverShift", DriverShift_organizationId_endedAt_idx, DriverShift_userId_endedAt_idx, "PositionPing", PositionPing_recordedAt_idx, PositionPing_shiftId_recordedAt_idx
 
 ### Community 13 - "db.ts"
-Cohesion: 0.06
-Nodes (85): at(), driver(), liveFleetDemo(), main(), org(), trail(), @prisma/client, vitest (+77 more)
+Cohesion: 0.18
+Nodes (29): vitest, db, globalForPrisma, createTransferRequest(), getTransferRequest(), searchBoard(), takeFixedPriceRequest(), addPartner() (+21 more)
 
 ### Community 14 - "Product"
 Cohesion: 0.20
@@ -184,60 +171,44 @@ Cohesion: 0.39
 Nodes (6): "Rating", Rating_bookingId_fromOrgId_key, Rating_toOrgId_idx, "RatingReport", RatingReport_ratingId_orgId_key, RatingReport_resolvedAt_idx
 
 ### Community 16 - "actorCan"
-Cohesion: 0.13
-Nodes (32): server-only, BillingPage(), AdminRatingReportsPage(), AdminPage(), EditRequestPage(), DirectoryPage(), LiveFleetPage(), FleetPage() (+24 more)
-
-### Community 18 - "partners.ts"
 Cohesion: 0.16
-Nodes (25): dynamic, GET, POST, run(), requirePermission(), addPartner(), advance(), advanceAudience() (+17 more)
+Nodes (37): EditRequestPage(), TenderPage(), NewTenderPage(), DirectoryPage(), NewRequestPage(), FleetPage(), CHECK_BADGE, CHECK_TEXT (+29 more)
 
 ### Community 19 - "organization/page.tsx"
-Cohesion: 0.12
-Nodes (31): AdminOrgPage(), STATUSES, TYPES, Dashboard(), dayKey(), FEATURES, Figure, OFF_SEASON_MONTHS (+23 more)
+Cohesion: 0.14
+Nodes (22): AdminRatingReportsPage(), AdminOrgPage(), AdminPage(), PlanCell(), STATUSES, TYPES, NoOrg(), NavProgress() (+14 more)
 
 ### Community 20 - "20261026110558_pilot_auth_ratelimit/migration.sql"
 Cohesion: 0.53
 Nodes (5): "PasswordResetToken", PasswordResetToken_tokenHash_key, PasswordResetToken_userId_idx, "RateLimitHit", RateLimitHit_key_createdAt_idx
 
-### Community 21 - "price-guide.ts"
-Cohesion: 0.38
-Nodes (5): MIN_PRICE_EUR, PRICE_PER_KM_HIGH, PRICE_PER_KM_LOW, round5(), routeGuide()
-
-### Community 22 - "errors.ts"
-Cohesion: 0.13
-Nodes (17): zod, GET(), GET(), POST(), AppError, AppErrorCode, resetRateLimit(), login() (+9 more)
+### Community 22 - "Actor"
+Cohesion: 0.20
+Nodes (9): Actor, agencyOverview(), transferInclude, TransferRow, transferState(), median(), orgStats(), RouteStat (+1 more)
 
 ### Community 24 - "native.ts"
-Cohesion: 0.19
-Nodes (17): generateMetadata(), RootLayout(), NativeApp(), keyBytes(), PushText, PushToggle(), disable(), enable() (+9 more)
+Cohesion: 0.09
+Nodes (37): Android (`android/`), Bauen und testen, Einmalig: Konten, Hinweise für die Stores, iOS (`ios/`), Projekt erzeugen, Transferborsa Fahrer-App (iOS und Android), generateMetadata() (+29 more)
 
-### Community 25 - "server/push.ts"
-Cohesion: 0.20
-Nodes (14): PushSetup(), b64url(), BUSINESS_ROLES, configure(), fcmAccessToken(), fcmPayload(), nativePushConfigured(), OrgPush (+6 more)
+### Community 25 - "billing.ts"
+Cohesion: 0.29
+Nodes (11): GET(), addDays(), fromLocalInput(), toLocalInput(), planSchema, billingMonth(), BillingTrip, csvLine() (+3 more)
 
 ### Community 26 - "Transferborsa"
 Cohesion: 0.05
 Nodes (35): Berechtigungsmodell, Datenmodelle, Gewählte Architektur, Implementierungsplan, Live-Flottenkarte und Fahrer, Offene Fragen (Annahmen getroffen, reversibel), Phase 1: Ist-Zustand (26.10.2026), Phase 4: Reisebüros (Szenario B) (+27 more)
 
-### Community 27 - "auth.ts"
-Cohesion: 0.33
-Nodes (11): createSession(), invalidateSession(), SESSION_COOKIE, SESSION_TTL_MS, validateSessionToken(), generateToken(), hashToken(), codeHash() (+3 more)
+### Community 27 - "server/push.ts"
+Cohesion: 0.21
+Nodes (15): PushSetup(), b64url(), BUSINESS_ROLES, configure(), fcmAccessToken(), fcmPayload(), nativePushConfigured(), OrgPush (+7 more)
 
 ### Community 28 - "lib/i18n.ts"
-Cohesion: 0.12
-Nodes (13): places, thin(), GET(), EN, LOCALE_COOKIE, LOCALES, pickLocale(), T (+5 more)
-
-### Community 29 - "matching.ts"
-Cohesion: 0.25
-Nodes (10): estimateMinutes(), requestFields(), categoryFits(), findMatchesForCapacity(), listCapacityWithMatches(), matchCapacity(), MatchInput, MatchResult (+2 more)
+Cohesion: 0.09
+Nodes (20): places, thin(), GET(), BS, EN, Locale, LOCALE_COOKIE, LOCALES (+12 more)
 
 ### Community 30 - "LiveMap.tsx"
 Cohesion: 0.17
 Nodes (17): ago(), AUSTRIA, Basemap, duration(), esc(), headingOf(), legLabels(), legRoles() (+9 more)
-
-### Community 32 - "invalid"
-Cohesion: 0.29
-Nodes (16): bookingTransitionAction(), requireBookingSide(), forbidden(), invalid(), listBookingDocuments(), MAX_BOOKING_DOCUMENTS, participantBooking(), returnBooking() (+8 more)
 
 ### Community 33 - ""PushSubscription""
 Cohesion: 0.70
@@ -261,133 +232,95 @@ Nodes (3): "OrgBlock", OrgBlock_blockedOrgId_idx, OrgBlock_orgId_blockedOrgId_ke
 
 ### Community 38 - "package.json"
 Cohesion: 0.12
-Nodes (16): devDependencies, dotenv-cli@^11.0.0, prisma@^6.19.3, tsx@^4.23.15, @types/leaflet@^1.9.22, @types/node@^22.20.5, @types/web-push@^3.6.4, typescript@^5.9.3 (+8 more)
+Nodes (16): devDependencies, dotenv-cli@^11.0.0, prisma@^6.19.3, tsx@^4.23.15, @types/leaflet@^1.9.22, @types/node@^22.20.5, @types/react@^19.3.0, typescript@^5.9.3 (+8 more)
 
-### Community 40 - "tenders.ts"
-Cohesion: 0.16
-Nodes (16): Email, bidSchema, closeTender(), createTender(), getTender(), listOpenTenders(), listOwnTenders(), MailOrg (+8 more)
+### Community 40 - "partners.ts"
+Cohesion: 0.15
+Nodes (18): HANDOFF_SHARE_OPTIONS, HandoffSplit, MAX_HANDOFF_SHARE_PERCENT, splitHandoff(), acceptQuote(), cancelTermsSnapshot(), ownVehicleId(), scopeSnapshot() (+10 more)
 
 ### Community 41 - "auftrag/[id]/page.tsx"
-Cohesion: 0.11
-Nodes (24): react, RequestDetailPage(), stageIndex(), STAGES, TenderPage(), TEXT, BoardMap(), SaveButton() (+16 more)
-
-### Community 42 - "notFound"
-Cohesion: 0.28
-Nodes (16): conflict(), notFound(), notificationFailed(), assignBooking(), addBookingStatement(), cancelTransferRequest(), openRequestToMarket(), rejectQuote() (+8 more)
-
-### Community 43 - "validation.ts"
-Cohesion: 0.10
-Nodes (18): createOrganization(), DEFAULT_CAPABILITIES, PHONE_COUNTRY, registerOrganization(), registerQuick(), Registration, countrySchema, emailSchema (+10 more)
-
-### Community 51 - "ShiftTracker.tsx"
-Cohesion: 0.20
-Nodes (13): Fix, postPositions(), ShiftTracker(), flush(), keepAwake(), onFix(), onVisible(), TrackerText (+5 more)
-
-### Community 52 - "notifications.ts"
 Cohesion: 0.15
-Nodes (26): Locale, makeT(), fmt, formatCents(), deliver(), localeOf(), Note, note() (+18 more)
+Nodes (19): RequestDetailPage(), stageIndex(), STAGES, SaveButton(), Stops(), Ticket(), StarMark(), StarRow() (+11 more)
+
+### Community 42 - "price-guide.ts"
+Cohesion: 0.27
+Nodes (8): RouteGuide(), estimateMinutes(), MIN_PRICE_EUR, PRICE_PER_KM_HIGH, PRICE_PER_KM_LOW, round5(), routeGuide(), planConflicts()
+
+### Community 43 - "parse"
+Cohesion: 0.05
+Nodes (83): db, main(), zod, isPayingType(), derive(), hashPassword(), verifyPassword(), createSession() (+75 more)
+
+### Community 51 - "package.json"
+Cohesion: 0.18
+Nodes (10): @capacitor/core@^8.6.2, @fontsource/instrument-serif@^5.3.1, description, @capacitor/core, name, prisma, seed, private (+2 more)
+
+### Community 52 - "tenders.ts"
+Cohesion: 0.12
+Nodes (20): dynamic, GET, POST, run(), makeT(), translate(), appUrl(), Email (+12 more)
 
 ### Community 53 - "compilerOptions"
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
-### Community 54 - "members.ts"
-Cohesion: 0.24
-Nodes (19): assignableRoles(), audit(), uploadDocument(), acceptInvitation(), changeMemberRole(), consumeInvitation(), ensureNotLastOwner(), findOpenInvitation() (+11 more)
+### Community 54 - "tracking.ts"
+Cohesion: 0.21
+Nodes (10): GET(), BY_ID, getPlace(), Point, ROAD_FACTOR, decodePolyline(), LatLng, trackingView() (+2 more)
 
-### Community 56 - "password-reset.ts"
-Cohesion: 0.27
-Nodes (11): invalidateAllSessions(), appUrl(), sendAll(), sendEmail(), sentEmails, checkPasswordResetToken(), findValidToken(), requestPasswordReset() (+3 more)
-
-### Community 57 - "ratings.ts"
-Cohesion: 0.20
-Nodes (13): RATING_WINDOW_DAYS, checked(), isVisible(), listBookingRatings(), rateBooking(), ratingDeadline(), RatingSummary, replyToRating() (+5 more)
+### Community 57 - "requirePermission"
+Cohesion: 0.08
+Nodes (74): bookingTransitionAction(), isPlaceId(), requireBookingSide(), requirePermission(), conflict(), forbidden(), invalid(), notFound() (+66 more)
 
 ### Community 58 - "TrackLive.tsx"
-Cohesion: 0.18
-Nodes (11): maplibre-gl@^4.7.1, leaflet, maplibre-gl, BoardMapPoint, BoardMapRide, esc(), stateKey(), TrackLive() (+3 more)
+Cohesion: 0.19
+Nodes (12): maplibre-gl@^4.7.1, @maplibre/maplibre-gl-leaflet@^0.1.4, leaflet, maplibre-gl, @maplibre/maplibre-gl-leaflet, BoardMap(), BoardMapPoint, BoardMapRide (+4 more)
 
 ### Community 59 - "text-filter.ts"
 Cohesion: 0.21
 Nodes (13): ALLOWED, BAD, BAD_WORDS, checkText(), containsBadWord(), hasPhone(), LEET, maskedBadWord() (+5 more)
 
 ### Community 60 - "permissions.ts"
-Cohesion: 0.21
-Nodes (10): ALL, can(), decide(), Decision, OrgAuthzInput, Permission, PERMISSION_CAPABILITY, PERMISSIONS (+2 more)
-
-### Community 61 - "rateLimit"
-Cohesion: 0.44
-Nodes (9): loginAction(), quickRegisterAction(), registerAction(), registerViaInvitationAction(), requestPasswordResetAction(), verifyLoginCodeAction(), rateLimit(), clientIp() (+1 more)
+Cohesion: 0.23
+Nodes (9): ALL, can(), decide(), Decision, OrgAuthzInput, PERMISSION_CAPABILITY, PERMISSIONS, ROLE_PERMISSIONS (+1 more)
 
 ### Community 62 - "dependencies"
 Cohesion: 0.12
-Nodes (17): dependencies, @capacitor/core@^8.6.2, @fontsource/instrument-serif@^5.3.1, leaflet@^1.9.4, @maplibre/maplibre-gl-leaflet@^0.1.4, next@^15.5.28, @prisma/client@^6.19.3, react@^19.1.1 (+9 more)
-
-### Community 63 - "LegalPage"
-Cohesion: 0.18
-Nodes (9): Datenschutz(), metadata, Impressum(), metadata, NotFound(), metadata, Nutzungsbedingungen(), BackLink() (+1 more)
+Nodes (16): dependencies, @fontsource-variable/geist@^5.3.1, leaflet@^1.9.4, next@^15.5.28, pdf-lib@^1.17.1, @prisma/client@^6.19.3, react@^19.1.1, react-dom@^19.1.1 (+8 more)
 
 ### Community 64 - "fahrer/page.tsx"
-Cohesion: 0.18
-Nodes (15): CurrentTrip(), DriverPage(), flightUrl(), metadata, navUrl(), NEXT_STEP, sameDay(), Trip (+7 more)
-
-### Community 65 - "places.ts"
-Cohesion: 0.21
-Nodes (11): GET(), BY_ID, getPlace(), Place, PLACES, Point, ROAD_FACTOR, decodePolyline() (+3 more)
+Cohesion: 0.15
+Nodes (17): react, TEXT, CurrentTrip(), DriverPage(), flightUrl(), metadata, navUrl(), NEXT_STEP (+9 more)
 
 ### Community 66 - "dispatch.ts"
-Cohesion: 0.20
-Nodes (15): GET(), haversineKm(), nearestPlace(), assignSchema, DRIVING_ROLES, listDispatchBookings(), listDrivers(), liveFleet() (+7 more)
-
-### Community 67 - "hashPassword"
-Cohesion: 0.48
-Nodes (5): db, main(), derive(), hashPassword(), verifyPassword()
-
-### Community 68 - "market.tsx"
-Cohesion: 0.22
-Nodes (13): NewTenderPage(), NewRequestPage(), EscalateSelect(), DirectoryEntry, PlaceSelect(), ProviderPicker(), VehicleSelect(), local() (+5 more)
-
-### Community 70 - "package.json"
 Cohesion: 0.18
-Nodes (10): @fontsource-variable/geist@^5.3.1, pdf-lib@^1.17.1, description, name, prisma, seed, private, version (+2 more)
-
-### Community 71 - "storno-noshow.test.ts"
-Cohesion: 0.40
-Nodes (5): CLOSED_BY_CANCEL, NO_SHOW_WAIT_MINUTES, NO_SHOW_WAIT_MINUTES_FLIGHT, noShowAllowedFrom(), noShowWaitMinutes()
-
-### Community 72 - "format.ts"
-Cohesion: 0.36
-Nodes (8): PlanCell(), cache, df(), fmtDate(), fmtDateTime(), fmtDay(), fmtTime(), tag()
+Nodes (16): GET(), haversineKm(), nearestPlace(), assignSchema, DRIVING_ROLES, listDispatchBookings(), listDrivers(), liveFleet() (+8 more)
 
 ### Community 73 - "ShellNav.tsx"
 Cohesion: 0.32
 Nodes (5): currentHref(), ICON, Icon(), NavItem, ShellNav()
-
-### Community 74 - "Transferborsa Fahrer-App (iOS und Android)"
-Cohesion: 0.25
-Nodes (7): Android (`android/`), Bauen und testen, Einmalig: Konten, Hinweise für die Stores, iOS (`ios/`), Projekt erzeugen, Transferborsa Fahrer-App (iOS und Android)
 
 ### Community 76 - "scripts"
 Cohesion: 0.15
 Nodes (13): scripts, build, db:demo, db:deploy, db:migrate, db:seed, dev, lint (+5 more)
 
 ## Knowledge Gaps
-- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **1 isolated node(s):** `RFC-5545`
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 341 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `server/i18n.ts` to `fahrer/page.tsx`, `actions.ts`, `boerse/page.tsx`, `package.json`, `market.tsx`, `Landing.tsx`, `auftrag/[id]/page.tsx`, `ShellNav.tsx`, `actorCan`, `partners.ts`, `organization/page.tsx`, `ShiftTracker.tsx`, `next.config.ts`, `native.ts`, `lib/i18n.ts`, `dependencies`, `LegalPage`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+- **Why does `next` connect `server/i18n.ts` to `fahrer/page.tsx`, `actions.ts`, `boerse/page.tsx`, `a/[token]/page.tsx`, `auftrag/[id]/page.tsx`, `ShellNav.tsx`, `actorCan`, `package.json`, `organization/page.tsx`, `tenders.ts`, `next.config.ts`, `native.ts`, `lib/i18n.ts`, `dependencies`?**
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+- **What connects `RFC-5545` to the rest of the system?**
+  _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `20261026102414_phase3_marketplace/migration.sql` be split into smaller, more focused modules?**
   _Cohesion score 0.14666666666666667 - nodes in this community are weakly interconnected._
-- **Why does `getI18n` connect `boerse/page.tsx` to `fahrer/page.tsx`, `places.ts`, `dispatch.ts`, `market.tsx`, `pdf/confirmation.ts`, `Landing.tsx`, `format.ts`, `auftrag/[id]/page.tsx`, `server/i18n.ts`, `db.ts`, `actorCan`, `organization/page.tsx`, `notifications.ts`, `errors.ts`, `native.ts`, `server/push.ts`, `lib/i18n.ts`, `LegalPage`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
+- **Why does `getI18n` connect `server/i18n.ts` to `fahrer/page.tsx`, `dispatch.ts`, `notifications.ts`, `boerse/page.tsx`, `errors.ts`, `a/[token]/page.tsx`, `auftrag/[id]/page.tsx`, `actorCan`, `organization/page.tsx`, `tenders.ts`, `tracking.ts`, `native.ts`, `billing.ts`, `server/push.ts`, `lib/i18n.ts`?**
+  _High betweenness centrality (0.044) - this node is a cross-community bridge._
 - **Should `mobile/package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.07862903225806452 - nodes in this community are weakly interconnected._
-- **Why does `@prisma/client` connect `db.ts` to `marketplace.ts`, `actions.ts`, `boerse/page.tsx`, `pdf/confirmation.ts`, `messages.ts`, `actorCan`, `partners.ts`, `organization/page.tsx`, `server/push.ts`, `matching.ts`, `auftrag/[id]/page.tsx`, `validation.ts`, `members.ts`, `ratings.ts`, `permissions.ts`, `dependencies`, `places.ts`, `dispatch.ts`, `hashPassword`, `market.tsx`, `package.json`?**
+- **Why does `@prisma/client` connect `marketplace.ts` to `actions.ts`, `errors.ts`, `a/[token]/page.tsx`, `driver.ts`, `db.ts`, `actorCan`, `organization/page.tsx`, `Actor`, `server/push.ts`, `partners.ts`, `auftrag/[id]/page.tsx`, `parse`, `package.json`, `tenders.ts`, `tracking.ts`, `requirePermission`, `permissions.ts`, `dependencies`, `dispatch.ts`?**
   _High betweenness centrality (0.029) - this node is a cross-community bridge._
-- **Should `marketplace.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06827880512091039 - nodes in this community are weakly interconnected._
 - **Should `actions.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.07379979570990806 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06545454545454546 - nodes in this community are weakly interconnected._

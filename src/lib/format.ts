@@ -1,7 +1,8 @@
 import type { Locale } from "./i18n";
 
 const TZ = "Europe/Vienna";
-const tag = (l: Locale) => (l === "en" ? "en-GB" : "de-AT");
+const TAG: Record<Locale, string> = { de: "de-AT", en: "en-GB", tr: "tr-TR", bs: "bs-BA" };
+export const localeTag = (l: Locale) => TAG[l];
 const cache = new Map<string, Intl.DateTimeFormat>();
 function df(l: Locale, kind: "dt" | "d" | "t" | "wd") {
   const key = l + kind;
@@ -12,7 +13,7 @@ function df(l: Locale, kind: "dt" | "d" | "t" | "wd") {
       : kind === "wd" ? { weekday: "short", day: "2-digit", month: "2-digit", timeZone: TZ }
       : kind === "d" ? { day: "2-digit", month: "2-digit", year: "numeric", timeZone: TZ }
       : { hour: "2-digit", minute: "2-digit", timeZone: TZ };
-    f = new Intl.DateTimeFormat(tag(l), opts);
+    f = new Intl.DateTimeFormat(localeTag(l), opts);
     cache.set(key, f);
   }
   return f;
@@ -28,6 +29,15 @@ export function fmtMinutes(m: number | null | undefined) {
   if (m == null) return "–";
   const h = Math.floor(m / 60);
   return h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
+}
+
+/** Gleiche Uhrzeit in Wien, n Tage später (auch über die Zeitumstellung hinweg). */
+export function addDays(x: Date, n: number) {
+  if (n === 0) return x;
+  const [day, time] = toLocalInput(x).split("T");
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + n);
+  return fromLocalInput(`${next.toISOString().slice(0, 10)}T${time}`)!;
 }
 
 /** Wert für <input type="datetime-local"> in Wiener Zeit. */

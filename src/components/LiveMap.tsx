@@ -1,5 +1,7 @@
 "use client";
 
+import { localeTag } from "@/lib/format";
+import type { Locale } from "@/lib/i18n";
 import "leaflet/dist/leaflet.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type * as Leaflet from "leaflet";
@@ -123,7 +125,7 @@ function legLabels(leg: LiveLeg, t: LiveText) {
  * basemap.at) oder dunkle Straßenkarte von OpenFreeMap. Fragt das Lagebild alle 10 Sekunden neu ab und
  * zeigt je Fahrzeug, wo die Etappe begann, was schon gefahren ist und wohin es noch geht.
  */
-export function LiveMap({ initial, text, locale }: { initial: LiveData; text: LiveText; locale: string }) {
+export function LiveMap({ initial, text, locale }: { initial: LiveData; text: LiveText; locale: Locale }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const L = useRef<typeof Leaflet | null>(null);
@@ -305,7 +307,7 @@ export function LiveMap({ initial, text, locale }: { initial: LiveData; text: Li
     }
   }, [data, selected, now, ready, text, view]);
 
-  const time = (iso: string | number) => new Date(iso).toLocaleTimeString(locale === "en" ? "en-GB" : "de-AT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
+  const time = (iso: string | number) => new Date(iso).toLocaleTimeString(localeTag(locale), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
   const sorted = [...data.vehicles].sort((a, b) => a.driver.localeCompare(b.driver));
   const sel = data.vehicles.find((v) => v.shiftId === selected) ?? null;
 

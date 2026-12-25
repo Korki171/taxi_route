@@ -3,7 +3,6 @@ import { Logo } from "../Logo";
 
 /** Nachweise der Fotos auf der Startseite (auch in docs/BILDNACHWEISE.md). */
 const CREDITS = [
-  { by: "William G", page: "https://unsplash.com/photos/PNW4oeltJGo" },
   { by: "Dekler Ph", page: "https://unsplash.com/photos/PH63jUkCU2M" },
   { by: "Christian Lue", page: "https://unsplash.com/photos/wPDCjEgsLJ0" },
   { by: "Lexi Anderson", page: "https://unsplash.com/photos/G8wPrJyNqWQ" },

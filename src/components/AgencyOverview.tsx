@@ -27,7 +27,7 @@ export async function AgencyOverview({ actor, q }: { actor: OrgActor; q?: string
                   <span className="price-note">
                     {f.dateTime(r.pickupAt)} ·{" "}
                     {r._count.quotes > 0
-                      ? t("{n} Angebot(e), noch nicht vergeben", { n: r._count.quotes })
+                      ? t("Angebote: {n}, noch nicht vergeben", { n: r._count.quotes })
                       : r.quoteDeadline && r.quoteDeadline <= new Date()
                         ? t("Angebotsfrist abgelaufen, kein Angebot")
                         : t("Abholung bald, noch nicht vergeben")}

@@ -79,8 +79,8 @@ export const VEHICLE_LABEL: Record<VehicleCategory, string> = {
 };
 
 export function statusTone(s: string): "ok" | "warn" | "bad" | "neutral" {
-  if (["VERIFIED", "APPROVED", "ACTIVE", "CONFIRMED", "ACCEPTED", "COMPLETED", "ASSIGNED", "RESPONDED", "AWARDED", "QUOTED"].includes(s)) return "ok";
-  if (["PENDING_REVIEW", "PENDING", "RESTRICTED", "SUBMITTED", "IN_PROGRESS", "PLANNED", "OPEN"].includes(s)) return "warn";
+  if (["VERIFIED", "APPROVED", "ACTIVE", "CONFIRMED", "ACCEPTED", "COMPLETED", "ASSIGNED", "RESPONDED", "AWARDED"].includes(s)) return "ok";
+  if (["PENDING_REVIEW", "PENDING", "RESTRICTED", "SUBMITTED", "IN_PROGRESS", "PLANNED", "QUOTED"].includes(s)) return "warn";
   if (["REJECTED", "SUSPENDED", "CANCELLED", "DISPUTED", "DECLINED", "NO_SHOW"].includes(s)) return "bad";
   return "neutral";
 }

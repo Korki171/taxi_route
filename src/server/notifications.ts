@@ -73,18 +73,19 @@ async function deliver(notes: Note[]) {
 }
 
 const orgSelect = { id: true, email: true, name: true, country: true } as const;
+const SERIES_LINE = "Das ist die erste von {n} Fahrten einer Serie. Jede Fahrt ist ein eigener Auftrag.";
 
 /**
  * Neuer Auftrag: eingeladene Unternehmen erhalten eine Direktanfrage. Börsenaufträge gehen zusätzlich
  * an alle übrigen geprüften, aktiven Beförderungsunternehmen außer dem Auftraggeber.
  */
-export async function notifyNewRequest(requestId: string, skipOrgIds: string[] = []) {
+export async function notifyNewRequest(requestId: string, skipOrgIds: string[] = [], seriesCount = 1) {
   const req = await db.transferRequest.findUniqueOrThrow({
     where: { id: requestId },
     include: { requesterOrg: { select: orgSelect }, invitations: { select: { providerOrgId: true } } },
   });
   const invited = req.invitations.map((i) => i.providerOrgId);
-  if (req.visibility === "INVITED") return notifyInvited(requestId, invited);
+  if (req.visibility === "INVITED") return notifyInvited(requestId, invited, seriesCount);
   // Stufe 1: nur der eigene Betrieb, kein Versand. Stufe 2: nur die Partner des Auftraggebers.
   if (req.audience === "OWN") return;
   const partnerIds =
@@ -115,19 +116,20 @@ export async function notifyNewRequest(requestId: string, skipOrgIds: string[] =
         req.priceMode === "FIXED" ? "Festpreis: {price}. Das erste Unternehmen, das übernimmt, erhält den Auftrag." : "Richtpreis: {price}. Angebote sind möglich.",
         ...(req.handoffSharePercent > 0 ? ["{requester} behält {share} % vom Fahrpreis als Abgabe-Anteil."] : []),
         "{pax} Personen, Auftraggeber: {requester}.",
+        ...(seriesCount > 1 ? [SERIES_LINE] : []),
       ], {
-        vars: { price, pax: req.passengers, requester: req.requesterOrg.name, share: req.handoffSharePercent },
+        vars: { price, pax: req.passengers, requester: req.requesterOrg.name, share: req.handoffSharePercent, n: seriesCount },
         pushBody: takeable ? "{pickup} · {pax} Personen · Festpreis {price}" : "{pickup} · {pax} Personen · Richtpreis {price}",
         takeable,
         email: p.mailNewJobs,
       }),
     ),
   );
-  if (invited.length) await notifyInvited(requestId, invited);
+  if (invited.length) await notifyInvited(requestId, invited, seriesCount);
 }
 
 /** Gezielte Angebotsanfrage: an die eingeladenen Unternehmen. */
-export async function notifyInvited(requestId: string, orgIds: string[]) {
+export async function notifyInvited(requestId: string, orgIds: string[], seriesCount = 1) {
   if (orgIds.length === 0) return;
   const req = await db.transferRequest.findUniqueOrThrow({ where: { id: requestId }, include: { requesterOrg: { select: orgSelect } } });
   const orgs = await db.organization.findMany({
@@ -143,8 +145,9 @@ export async function notifyInvited(requestId: string, orgIds: string[]) {
         req.priceMode === "FIXED" ? "Festpreis: {price}. Das erste Unternehmen, das übernimmt, erhält den Auftrag." : "Richtpreis: {price}. Angebote sind möglich.",
         ...(req.handoffSharePercent > 0 ? ["{requester} behält {share} % vom Fahrpreis als Abgabe-Anteil."] : []),
         "{pax} Personen. Sie können die Anfrage in Transferborsa annehmen oder ablehnen.",
+        ...(seriesCount > 1 ? [SERIES_LINE] : []),
       ], {
-        vars: { price, pax: req.passengers, requester: req.requesterOrg.name, share: req.handoffSharePercent },
+        vars: { price, pax: req.passengers, requester: req.requesterOrg.name, share: req.handoffSharePercent, n: seriesCount },
         pushBody: takeable ? "{pickup} · {pax} Personen · Festpreis {price}" : "{pickup} · {pax} Personen · Richtpreis {price}",
         takeable,
       }),

@@ -1,5 +1,7 @@
 "use client";
 
+import { localeTag } from "@/lib/format";
+import type { Locale } from "@/lib/i18n";
 import "leaflet/dist/leaflet.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type Leaflet from "leaflet";
@@ -25,7 +27,7 @@ export function stateKey(v: Pick<TrackView, "status" | "stage">) {
 }
 
 /** Karte und Fortschritt für den Live-Status-Link. Lädt den Stand alle 15 Sekunden neu. */
-export function TrackLive({ token, initial, text, locale }: { token: string; initial: TrackView; text: TrackText; locale: string }) {
+export function TrackLive({ token, initial, text, locale }: { token: string; initial: TrackView; text: TrackText; locale: Locale }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const L = useRef<typeof Leaflet | null>(null);
@@ -88,7 +90,7 @@ export function TrackLive({ token, initial, text, locale }: { token: string; ini
     m.fitBounds(lf.latLngBounds(pts), { padding: [36, 36], maxZoom: 13 });
   }, [ready, v, text]);
 
-  const time = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-AT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
+  const time = new Intl.DateTimeFormat(localeTag(locale), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
   return (
     <>
       <div className="track-state" role="status" aria-live="polite">

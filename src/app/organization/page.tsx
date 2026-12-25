@@ -85,7 +85,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
       <section className="card">
         <h2>{t("Geschäftsfunktionen und Prüfstatus")}</h2>
         <div className="table-wrap">
-          <table>
+          <table className="responsive">
             <thead><tr><th>{t("Funktion")}</th><th>{t("Status")}</th><th>{t("Hinweis")}</th><th></th></tr></thead>
             <tbody>
               {ALL_CAPS.map((cap) => {

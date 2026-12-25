@@ -1,17 +1,18 @@
 # Bildnachweise Startseite
 
-**Stand 2026-12-25:** Startseite, Preise und Anmeldung nutzen nur noch die Fotos in `public/landing/nacht/`. Alle stammen von Unsplash (Unsplash-Lizenz: frei, auch kommerziell, Namensnennung nicht nötig). Die Namen stehen trotzdem im Fuß (`CREDITS` in `src/components/landing/SiteFooter.tsx`). Wird ein Foto getauscht, beides mitpflegen.
+**Stand 2026-12-25:** Startseite, Preise und Anmeldung nutzen die Fotos in `public/landing/nacht/` und den Film in `public/landing/film/`. Die Fotos stammen von Unsplash (Unsplash-Lizenz: frei, auch kommerziell, Namensnennung nicht nötig). Die Namen stehen trotzdem im Fuß (`CREDITS` in `src/components/landing/SiteFooter.tsx`). Wird ein Foto getauscht, beides mitpflegen.
 
 | Datei | Motiv | Urheber | Quelle |
 |---|---|---|---|
-| nacht/van.webp | Mercedes-Van mit Licht, freigestellt und aufgehellt | William G | https://unsplash.com/photos/PNW4oeltJGo |
 | nacht/cockpit.webp | Mercedes-Cockpit mit Navigationskarte | Dekler Ph | https://unsplash.com/photos/PH63jUkCU2M |
 | nacht/taxi-regen.webp | Taxi im Regen von hinten | Christian Lue | https://unsplash.com/photos/wPDCjEgsLJ0 |
 | nacht/taxischild.webp | Leuchtendes Taxischild (Anmeldung) | Christian Lue | https://unsplash.com/photos/szoEyPWupuE |
 | nacht/taxistand.webp | Zwei Taxis hintereinander | Lexi Anderson | https://unsplash.com/photos/G8wPrJyNqWQ |
 | nacht/dorf.webp | Verschneiter Ort bei Nacht | Daniel R. | https://unsplash.com/photos/2RilRUwg2jQ |
 
-Offen vor dem Livegang: Die Unsplash-Lizenz deckt keine Markenrechte ab. Auf `van.webp` und `cockpit.webp` ist der Mercedes-Stern groß zu sehen.
+Der Film auf der ersten Seite (`public/landing/film/nacht.mp4`, Standbild `nacht.webp`) ist „Timelapse of a drive through the city night from the perspective of the tire“ von Mixkit, gekürzt und verkleinert: https://mixkit.co/free-stock-video/timelapse-of-a-drive-through-the-city-night-from-the-50988/ (Mixkit Stock Video Free License: frei, auch kommerziell, Namensnennung nicht nötig).
+
+Offen vor dem Livegang: Die Unsplash-Lizenz deckt keine Markenrechte ab. Auf `cockpit.webp` ist der Mercedes-Stern zu sehen.
 
 ## Ältere Bilder (derzeit nicht eingebaut)
 

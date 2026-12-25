@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Route } from "@/components/market";
 import { type SP } from "@/components/ui";
+import { localeTag } from "@/lib/format";
 import { getI18n } from "@/server/i18n";
 import { monthlyBilling } from "@/server/services/billing";
 import { requireOrgActor } from "@/server/web";
@@ -14,7 +15,7 @@ export default async function BillingPage({ searchParams }: { searchParams: SP }
   const { t, f, locale } = await getI18n();
   const b = await monthlyBilling(actor, sp.monat);
   const monthName = (m: string, year = true) =>
-    new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-AT", { month: "long", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
+    new Intl.DateTimeFormat(localeTag(locale), { month: "long", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
 
   return (
     <AppShell actor={actor}>

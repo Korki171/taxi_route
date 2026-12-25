@@ -9,7 +9,7 @@ import { Badge, Flash, type SP } from "@/components/ui";
 import { BOOKING_STATUS_LABEL, ROLE_LABEL, TRIP_STAGE_LABEL } from "@/lib/labels";
 import { actorCan } from "@/server/authz/context";
 import { getI18n } from "@/server/i18n";
-import { listDispatchBookings, listDrivers, liveFleet, translateLive } from "@/server/services/dispatch";
+import { listDispatchBookings, listDrivers, liveFleet, planConflicts, translateLive } from "@/server/services/dispatch";
 import { listVehicles } from "@/server/services/fleet";
 import { referenceOf } from "@/server/services/marketplace";
 import { requireOrgActor } from "@/server/web";
@@ -27,6 +27,7 @@ export default async function LiveFleetPage({ searchParams }: { searchParams: SP
     listVehicles(actor),
   ]);
   translateLive(live, (s) => t(s));
+  const conflicts = planConflicts(bookings);
   const activeVehicles = vehicles.filter((v) => v.active);
   const onlyOwner = drivers.every((d) => d.role !== "DRIVER");
 
@@ -39,7 +40,7 @@ export default async function LiveFleetPage({ searchParams }: { searchParams: SP
           <p className="sub">{t("Wo Ihre Fahrzeuge gerade sind, wohin sie fahren und wer welchen Auftrag hat. Sichtbar sind Fahrer mit laufender Schicht.")}</p>
         </div>
         {live.unassigned > 0 && (
-          <a href="#disposition" className="alert-link">{t("{n} Fahrt(en) in den nächsten 24 h ohne Fahrer", { n: live.unassigned })}</a>
+          <a href="#disposition" className="alert-link">{t("Fahrten ohne Fahrer in den nächsten 24 h: {n}", { n: live.unassigned })}</a>
         )}
       </div>
       <Flash searchParams={sp} />
@@ -112,6 +113,7 @@ export default async function LiveFleetPage({ searchParams }: { searchParams: SP
                         </select>
                         <SubmitButton className="secondary">{t("Zuweisen")}</SubmitButton>
                       </form>
+                      {conflicts.has(b.id) && <p className="plan-conflict">{t("Geht sich zeitlich nicht aus mit {refs}. Bitte Fahrer oder Fahrzeug ändern.", { refs: conflicts.get(b.id)!.map(referenceOf).join(", ") })}</p>}
                     </td>
                   </tr>
                 ))}

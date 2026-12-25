@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "@fontsource/instrument-serif/latin-400.css";
+import "@fontsource/instrument-serif/400.css";
 import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import { NativeApp } from "@/components/NativeApp";

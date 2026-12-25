@@ -2,7 +2,7 @@ import { notificationFailed, notifyDriverAssigned } from "../notifications";
 import type { MemberRole } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getPlace, haversineKm, nearestPlace, ROAD_FACTOR } from "@/lib/places";
+import { estimateMinutes, getPlace, haversineKm, nearestPlace, ROAD_FACTOR } from "@/lib/places";
 import { requirePermission, type Actor } from "../authz/context";
 import { ROLE_PERMISSIONS } from "../authz/permissions";
 import { invalid, notFound } from "../errors";
@@ -39,11 +39,34 @@ export async function listDispatchBookings(actor: Actor | null) {
     orderBy: { request: { pickupAt: "asc" } },
     take: 100,
     include: {
-      request: { select: { id: true, number: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, passengers: true, luggage: true, vehicleCategory: true } },
+      request: { select: { id: true, number: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, estimatedMinutes: true, passengers: true, luggage: true, vehicleCategory: true } },
       driver: { select: { id: true, name: true } },
       vehicle: { select: { id: true, label: true } },
     },
   });
+}
+
+type Planned = { id: string; driverId: string | null; vehicleId: string | null; request: { number: number; pickupPlaceId: string; dropoffPlaceId: string; pickupAt: Date; estimatedMinutes: number | null } };
+
+/**
+ * Fahrten, die sich mit demselben Fahrer oder Fahrzeug nicht ausgehen: Buchung → Nummern der anderen Fahrten.
+ * Zählt die geschätzte Fahrzeit und den Weg vom Ziel zur nächsten Abholung mit, aber keine Wartezeit.
+ */
+export function planConflicts(bookings: Planned[]) {
+  const out = new Map<string, number[]>();
+  const sorted = [...bookings].sort((a, b) => a.request.pickupAt.getTime() - b.request.pickupAt.getTime());
+  sorted.forEach((a, i) => {
+    const r = a.request;
+    for (const b of sorted.slice(i + 1)) {
+      const same = (a.driverId && a.driverId === b.driverId) || (a.vehicleId && a.vehicleId === b.vehicleId);
+      if (!same) continue;
+      const busy = (r.estimatedMinutes ?? 0) + estimateMinutes(r.dropoffPlaceId, b.request.pickupPlaceId);
+      if (b.request.pickupAt.getTime() > r.pickupAt.getTime() && b.request.pickupAt.getTime() >= r.pickupAt.getTime() + busy * 60_000) continue;
+      out.set(a.id, [...(out.get(a.id) ?? []), b.request.number]);
+      out.set(b.id, [...(out.get(b.id) ?? []), r.number]);
+    }
+  });
+  return out;
 }
 
 const assignSchema = z.object({

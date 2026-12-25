@@ -1,12 +1,12 @@
 import Link from "next/link";
 import "./landing.css";
-import { HeroLights } from "./HeroLights";
+import { HeroFilm } from "./HeroFilm";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { getI18n } from "@/server/i18n";
 import { PLANS } from "@/lib/plans";
 
-// Startseite „Scheinwerfer“ (Dezember 2026): schwarze Nacht, ein Wagen schaltet das Licht ein. Wenig Text, große Bilder.
+// Startseite (Dezember 2026): Nachtfahrt als Film, daneben wechselt eine Beispielfahrt den Betrieb. Wenig Text, große Bilder.
 // Die App-Bilder sind echte Aufnahmen mit den erfundenen Demo-Fahrten (prisma/seed.ts), als Beispiel gekennzeichnet.
 
 const FAQ: [string, string][] = [
@@ -14,6 +14,14 @@ const FAQ: [string, string][] = [
   ["Wer sieht die Daten meiner Fahrgäste?", "Nur der Auftraggeber und das Unternehmen, das die bestätigte Fahrt durchführt. Andere Teilnehmer der Börse sehen Strecke, Zeit, Personenzahl und Gepäck, aber keine Namen oder Telefonnummern."],
   ["Wie wird bezahlt?", "Fahrpreise rechnen die beteiligten Unternehmen direkt miteinander ab; vereinbarter Preis und Rechnungsreferenz werden mit der Buchung gespeichert. Taxiunternehmen zahlen für Transferborsa einen festen Monatspreis per Rechnung. Für Reisebüros und Hotels ist die Nutzung kostenlos."],
   ["Was gilt bei Storno oder Verspätung?", "Die vereinbarten Stornobedingungen werden mit jeder Buchung festgehalten. Änderungen, Verspätungen und Rückfragen laufen über den Auftrag selbst, damit beide Seiten denselben Stand sehen."],
+];
+
+/** Erfundene Beispielfahrten: von, nach, Uhrzeit, Personen, Preis, wer abgibt, wer übernimmt. */
+const RIDES: [string, string, string, number, string, string, string][] = [
+  ["München", "Sölden", "14:30", 6, "390 €", "Innsbruck", "Sölden"],
+  ["Innsbruck", "Ischgl", "09:15", 7, "210 €", "Landeck", "Ischgl"],
+  ["Kitzbühel", "Salzburg", "05:40", 4, "180 €", "St. Johann", "Kitzbühel"],
+  ["Mayrhofen", "Innsbruck", "11:00", 5, "160 €", "Schwaz", "Mayrhofen"],
 ];
 
 const TRUST: [string, string][] = [
@@ -39,13 +47,23 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
     <div className="hp">
       <SiteHeader path="/" appHref={appHref} sections />
       <main>
-        <HeroLights>
-          <h1 id="hp-title"><span>{t("Fahrten abgeben.")}</span> <span>{t("Fahrten übernehmen.")}</span></h1>
+        <HeroFilm
+          rides={RIDES.map(([a, b, time, n, price, from, to]) => ({
+            route: `${t(a)} → ${t(b)}`,
+            facts: [t("{time} Uhr", { time }), t("{n} Personen", { n }), price].join(", "),
+            from: t("Betrieb in {ort} gibt ab", { ort: from }),
+            to: t("Betrieb in {ort} übernimmt", { ort: to }),
+          }))}
+          text={{ example: t("Beispielfahrt"), open: t("Wer übernimmt?"), pause: t("Film anhalten"), play: t("Film abspielen") }}
+        >
           <div className="hp-hero-end">
-            <p>{t("Die Auftragsbörse für Taxi- und Transferunternehmen in Tirol. Ausgebucht? Ein geprüfter Betrieb fährt für Sie. Wagen frei? Sie übernehmen Aufträge von anderen.")}</p>
-            <Link href={registerHref} className="hp-btn">{register}</Link>
+            <h1 id="hp-title"><span>{t("Fahrten abgeben.")}</span> <span>{t("Fahrten übernehmen.")}</span></h1>
+            <div>
+              <p>{t("Die Auftragsbörse für Taxi- und Transferunternehmen in Tirol. Ausgebucht? Ein geprüfter Betrieb fährt für Sie. Wagen frei? Sie übernehmen Aufträge von anderen.")}</p>
+              <Link href={registerHref} className="hp-btn">{register}</Link>
+            </div>
           </div>
-        </HeroLights>
+        </HeroFilm>
 
         <p className="hp-line hp-in"><span>{t("Ihr Van steht in Ischgl,")}</span> <span>{t("der Gast landet in München.")}</span> <span>{t("Ein Kollege vor Ort fährt.")}</span></p>
 

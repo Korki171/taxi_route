@@ -10,7 +10,7 @@ import { OrderFields } from "@/components/OrderFields";
 import { Flash, type SP } from "@/components/ui";
 import { RIDE_KIND_LABEL } from "@/lib/labels";
 import { actorCan } from "@/server/authz/context";
-import { listProviderDirectory, requestTemplate } from "@/server/services/marketplace";
+import { listProviderDirectory, MAX_SERIES, requestTemplate } from "@/server/services/marketplace";
 import { requireOrgActor } from "@/server/web";
 import { createTransferRequestAction } from "../../actions";
 import { getI18n } from "@/server/i18n";
@@ -43,6 +43,21 @@ export default async function NewRequestPage({ searchParams }: { searchParams: S
           priceRequired={template ? template.priceMode === "FIXED" : !targeted}
           open={targeted || !!template}
         >
+            <fieldset>
+              <legend>{t("Fahrt wiederholen")}</legend>
+              <div className="fields">
+                <label>{t("Wie oft")}
+                  <select name="repeat" defaultValue="">
+                    <option value="">{t("Einmalig")}</option>
+                    <option value="DAILY">{t("Jeden Tag")}</option>
+                    <option value="WEEKDAYS">{t("Montag bis Freitag")}</option>
+                    <option value="WEEKLY">{t("Jede Woche")}</option>
+                  </select>
+                </label>
+                <label>{t("Anzahl Fahrten")}<input type="number" name="repeatCount" min={2} max={MAX_SERIES} defaultValue={5} /></label>
+              </div>
+              <p className="price-note">{t("Bei einer Serie entsteht für jeden Termin ein eigener Auftrag mit denselben Angaben und dem gleichen Preis. Jeden davon können Sie einzeln ändern oder stornieren.")}</p>
+            </fieldset>
             <fieldset>
               <legend>{t("Wer sieht den Auftrag zuerst?")}</legend>
               <div className="choice">

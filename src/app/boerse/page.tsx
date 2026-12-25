@@ -100,7 +100,7 @@ export default async function BoersePage({ searchParams }: { searchParams: SP })
     <AppShell actor={actor}>
       <div className="head-row board-head">
         <div>
-          <h1>{t("Auftragsbörse")}</h1>
+          <h1>{groups.length === 1 ? t(group.label) : t("Auftragsbörse")}</h1>
           <p className="sub">{t("Transferaufträge, Angebote und freie Kapazitäten zwischen geprüften Unternehmen")}</p>
         </div>
         <div className="inline">
