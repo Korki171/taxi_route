@@ -3,12 +3,13 @@ import type { Locale } from "./i18n";
 const TZ = "Europe/Vienna";
 const tag = (l: Locale) => (l === "en" ? "en-GB" : "de-AT");
 const cache = new Map<string, Intl.DateTimeFormat>();
-function df(l: Locale, kind: "dt" | "d" | "t") {
+function df(l: Locale, kind: "dt" | "d" | "t" | "wd") {
   const key = l + kind;
   let f = cache.get(key);
   if (!f) {
     const opts: Intl.DateTimeFormatOptions =
       kind === "dt" ? { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: TZ }
+      : kind === "wd" ? { weekday: "short", day: "2-digit", month: "2-digit", timeZone: TZ }
       : kind === "d" ? { day: "2-digit", month: "2-digit", year: "numeric", timeZone: TZ }
       : { hour: "2-digit", minute: "2-digit", timeZone: TZ };
     f = new Intl.DateTimeFormat(tag(l), opts);
@@ -19,6 +20,8 @@ function df(l: Locale, kind: "dt" | "d" | "t") {
 
 export const fmtDateTime = (x: Date | null | undefined, l: Locale = "de") => (x ? df(l, "dt").format(x) : "–");
 export const fmtDate = (x: Date | null | undefined, l: Locale = "de") => (x ? df(l, "d").format(x) : "–");
+/** Wochentag mit Datum, z. B. „Sa., 26.12.“ */
+export const fmtDay = (x: Date | null | undefined, l: Locale = "de") => (x ? df(l, "wd").format(x) : "–");
 export const fmtTime = (x: Date | null | undefined, l: Locale = "de") => (x ? df(l, "t").format(x) : "–");
 
 export function fmtMinutes(m: number | null | undefined) {

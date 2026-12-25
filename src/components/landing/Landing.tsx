@@ -30,9 +30,9 @@ const AUDIENCE: [string, string][] = [
 
 /** Beispielfahrten aus drei Jahreszeiten; Bildnachweise im Footer und in docs/BILDNACHWEISE.md. */
 const YEAR = [
-  { src: "/landing/flughafen.webp", w: 1400, h: 853, alt: "Reisende mit Skitasche und Koffern am Check-in im Flughafen München", kind: "Flughafenfahrt", trip: "Flughafen München → St. Anton, 6 Personen mit Skigepäck" },
-  { src: "/landing/innsbruck-hofgasse.jpg", w: 1200, h: 801, alt: "Hofgasse in der Innsbrucker Altstadt an einem sonnigen Tag", kind: "Ausflug", trip: "Seefeld → Innsbruck Altstadt und zurück, 14 Personen" },
-  { src: "/landing/kufstein.webp", w: 1400, h: 1037, alt: "Beleuchtete Festung Kufstein bei Nacht", kind: "Firmenfeier", trip: "Kufstein → Wörgl, 23:30 Uhr, 8 Personen" },
+  { src: "/landing/flughafen.webp", w: 1400, h: 853, alt: "Reisende mit Skitasche und Koffern am Check-in im Flughafen München", color: "AIRPORT", kind: "Flughafenfahrt", trip: "Flughafen München → St. Anton, 6 Personen mit Skigepäck" },
+  { src: "/landing/innsbruck-hofgasse.jpg", w: 1200, h: 801, alt: "Hofgasse in der Innsbrucker Altstadt an einem sonnigen Tag", color: "EXCURSION", kind: "Ausflug", trip: "Seefeld → Innsbruck Altstadt und zurück, 14 Personen" },
+  { src: "/landing/kufstein.webp", w: 1400, h: 1037, alt: "Beleuchtete Festung Kufstein bei Nacht", color: "EVENT", kind: "Firmenfeier", trip: "Kufstein → Wörgl, 23:30 Uhr, 8 Personen" },
 ];
 
 const FAQ: [string, string][] = [
@@ -196,7 +196,7 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
         </section>
 
         {/* Partner: wer die Fahrt zuerst sieht, als Treppe in drei Stufen; daneben dieselbe Fahrt als Staffel (PartnerRelay) */}
-        <section id="partner" className="hp-box hp-routes-box" aria-labelledby="hp-partner">
+        <section id="partner" className="hp-box hp-field hp-f-green hp-routes-box" aria-labelledby="hp-partner">
           <div>
             <h2 id="hp-partner">{t("Erst Ihre Partner, dann alle.")}</h2>
             <ol className="hp-stairs">
@@ -244,7 +244,7 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
           <p className="hp-year-lead">{t("Flughafen, Ausflug, Firmenfeier, Hochzeit, Schule oder Verein: In der Börse stehen Fahrten für das ganze Jahr.")}</p>
           <ul className="hp-year">
             {YEAR.map((x) => (
-              <li key={x.src}>
+              <li key={x.src} className={`k-${x.color}`}>
                 <figure>
                   <Photo src={x.src} alt={t(x.alt)} w={x.w} h={x.h} />
                   <figcaption><b>{t(x.kind)}</b> <span>{t(x.trip)}</span></figcaption>
@@ -255,7 +255,7 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
         </section>
 
         {/* Preis: die Zahl als Tafelziffern, daneben alle Stufen nach Flottengröße */}
-        <section className="hp-box hp-field hp-price" aria-labelledby="hp-preis">
+        <section className="hp-box hp-field hp-f-blue hp-price" aria-labelledby="hp-preis">
           <h2 id="hp-preis">{t("Ein fester Preis im Monat, je nach Flotte.")}</h2>
           <div className="hp-price-grid">
             <p className="hp-price-sign"><span className="hp-sr">{t("Ab")} {euro(plan.priceCents)} {t("im Monat.")}</span><span aria-hidden="true"><TaxiSign label={`${t("ab")} ${euro(plan.priceCents)}`} tone="free" size="m" /></span></p>

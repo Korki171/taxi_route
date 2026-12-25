@@ -60,7 +60,7 @@ export function PartnerRelay({ L }: { L: Labels }) {
             </li>
           ))}
         </ol>
-        <div className="hp-relay-card" data-ui>
+        <div className="hp-relay-card k-AIRPORT" data-ui>
           <p className="hp-ride-chip" data-state={phase === 3 ? "taken" : "open"}>{phase === 3 ? L.taken : L.open}</p>
           <p className="hp-relay-route">{L.route}</p>
           <p className="hp-ride-meta">{L.when} · <b>{L.price}</b></p>

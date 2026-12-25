@@ -1,5 +1,6 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import { headers } from "next/headers";
+import { SectionTabs } from "@/components/SectionTabs";
 import { AppShell } from "@/components/AppShell";
 import { Flash, type SP } from "@/components/ui";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -33,6 +34,7 @@ export default async function MembersPage({ searchParams }: { searchParams: SP }
 
   return (
     <AppShell actor={actor}>
+      <SectionTabs actor={actor} area="org" current="/organization/members" />
       <h1>{t("Team")}</h1>
       <p className="sub">{t("Mitarbeiter haben eigene Zugänge mit Rollen innerhalb Ihrer Organisation.")}</p>
       <Flash searchParams={sp} />

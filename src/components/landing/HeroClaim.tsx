@@ -15,7 +15,7 @@ export function HeroClaim({ L }: { L: Labels }) {
   return (
     <div className="hp-stage">
       <TaxiSign label={taken ? L.busy : L.free} tone={taken ? "busy" : "free"} />
-      <div className="hp-ride" data-ui>
+      <div className="hp-ride k-AIRPORT" data-ui>
         <p className="hp-ride-chip" data-state={taken ? "taken" : "open"}>{taken ? L.taken : L.open}</p>
         <p className="hp-ride-route">{L.route}</p>
         <p className="hp-ride-meta">{L.when}</p>

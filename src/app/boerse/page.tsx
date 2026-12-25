@@ -3,6 +3,7 @@ import Link from "next/link";
 import { escalateDueRequests } from "@/server/services/partners";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { Ticket } from "@/components/Ticket";
 import { PushSetup } from "@/components/PushSetup";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Empty, Load, PlaceSelect, Route, SaveButton, VehicleSelect } from "@/components/market";
@@ -111,6 +112,7 @@ export default async function BoersePage({ searchParams }: { searchParams: SP })
       {/* Mit offener Karte nicht: sie würde jedes Mal neu aufgebaut */}
       {LIVE_VIEWS.has(view.id) && sp.map !== "1" && <AutoRefresh />}
       {actorCan(actor, "jobs.accept") && <PushSetup banner />}
+      <div className="view-row">
       {groups.length > 1 && (
         <nav className="tabs" aria-label={t("Ansichten der Börse")}>
           {groups.map((g) => (
@@ -125,6 +127,7 @@ export default async function BoersePage({ searchParams }: { searchParams: SP })
           ))}
         </nav>
       )}
+      </div>
       {view.id === "markt" && <MarketView actor={actor} sp={sp} />}
       {view.id === "neu" && <MarketView actor={actor} sp={{ ...sp, newOnly: "1" }} />}
       {view.id === "anfragen" && <InvitationsView actor={actor} />}
@@ -171,23 +174,18 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
   const savedHref = `/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => k !== "saved" && sp[k]).map((k) => [k, sp[k]!])), ...(sp.saved ? {} : { saved: "1" }) }).toString()}`;
   return (
     <>
-      {/* Am Handy eingeklappt, damit die Aufträge oben stehen; am Desktop immer offen */}
-      {(rows.length > 0 || active) && (
-        <>
-          <input type="checkbox" id="board-tools" className="tools-check" />
-          <label htmlFor="board-tools" className="tools-toggle">{t("Filter und Sortierung")}{activeCount > 0 && <span className="count">{activeCount}</span>}</label>
-        </>
-      )}
-      <div className="board-tools">
       {(rows.length > 0 || active) && (
         <nav className="chips kinds" aria-label={t("Fahrtart")}>
           <Link href={kindHref()} aria-current={!sp.kind ? "page" : undefined}>{t("Alle Fahrten")}</Link>
           {Object.entries(RIDE_KIND_LABEL).map(([k, v]) => (
-            <Link key={k} href={kindHref(k)} aria-current={sp.kind === k ? "page" : undefined}>{t(v)}</Link>
+            <Link key={k} href={kindHref(k)} className={`k-${k}`} aria-current={sp.kind === k ? "page" : undefined}>{t(v)}</Link>
           ))}
           <Link href={savedHref} aria-current={sp.saved ? "true" : undefined}>{t("Gemerkte")}</Link>
         </nav>
       )}
+      {/* Eingeklappt, damit die Aufträge oben stehen; geöffnet wird über „Filter und Sortierung“ neben der Überschrift */}
+      <input type="checkbox" id="board-tools" className="tools-check" aria-label={t("Filter und Sortierung")} />
+      <div className="board-tools">
       {(rows.length > 0 || active) && <form className="card filters" method="get" aria-label={t("Filter")}>
         {sp.kind && <input type="hidden" name="kind" value={sp.kind} />}
         {sp.saved && <input type="hidden" name="saved" value="1" />}
@@ -254,11 +252,14 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
           <SubmitButton className="link">{t("Bei neuen Aufträgen für diese Strecke benachrichtigen")}</SubmitButton>
         </form>
       )}
-      <section className="card">
-        {rows.length > 0 && (
+      <section className="board-list">
+        {(rows.length > 0 || active) && (
           <div className="head-row list-head">
             <h2>{rows.length === 1 ? t("1 offener Auftrag") : t("{n} offene Aufträge", { n: rows.length })}{sp.newOnly ? " " + t("aus den letzten 24 Stunden") : ""}</h2>
-            <Link href={`/boerse?${mapQuery}`} className="btn secondary">{t(showMap ? "Karte ausblenden" : "Auf der Karte zeigen")}</Link>
+            <div className="inline">
+              <label htmlFor="board-tools" className="tools-toggle">{t("Filter und Sortierung")}{activeCount > 0 && <span className="count">{activeCount}</span>}</label>
+              <Link href={`/boerse?${mapQuery}`} className="btn secondary">{t(showMap ? "Karte ausblenden" : "Karte")}</Link>
+            </div>
           </div>
         )}
         {showMap && rows.length > 0 && <BoardMap points={mapPoints} label={t("Karte der offenen Aufträge")} />}
@@ -276,29 +277,32 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
             </div>
           )
         ) : (
-          <div className="table-wrap">
-            <table className="responsive board">
-              <thead>
-                <tr><th>{t("Abholung")}</th><th>{t("Strecke")}</th><th>{t("Fahrgäste")}</th><th>{t("Fahrzeug")}</th><th>{t("Auftraggeber")}</th><th className="num">{t("Preis")}</th><th>{t("Ihr Stand")}</th></tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const mine = r.quotes[0];
-                  return (
-                    <tr key={r.id}>
-                      <td className="nowrap">{f.dateTime(r.pickupAt)}{r.pickupWindowMinutes ? <span className="price-note">± {r.pickupWindowMinutes} min</span> : null}</td>
-                      <td><Route from={r.pickupPlaceId} to={r.dropoffPlaceId} href={`/boerse/auftrag/${r.id}`} /><span className="price-note">{r.kind !== "AIRPORT" ? `${t(RIDE_KIND_LABEL[r.kind])} · ` : ""}{t("ca. {n}", { n: f.minutes(r.estimatedMinutes) })}{r.flightNumber ? ` · ${t("Flug")} ${r.flightNumber}` : ""}</span></td>
-                      <td data-label={t("Fahrgäste")}><Load passengers={r.passengers} luggage={r.luggage} ski={r.skiEquipment} /></td>
-                      <td data-label={t("Fahrzeug")}>{r.vehicleCategory ? t(VEHICLE_LABEL[r.vehicleCategory]) : <span className="muted">{t("beliebig")}</span>}</td>
-                      <td data-label={t("Auftraggeber")} className="org-cell">{r.requesterOrg.name}<span className="price-note">{r.requesterOrg.city} · {t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</span><Stars rating={stars.get(r.requesterOrg.id)} /></td>
-                      <td className="num"><PriceCell mode={r.priceMode} cents={r.priceCents} share={r.handoffSharePercent} /></td>
-                      <td className="row-act">{r.invitations[0]?.status === "PENDING" && <div><span className="badge warn">{t("Direktanfrage")}</span></div>}{mine ? <Badge status={mine.status}>{t("Ihr Angebot")} {f.money(mine.amountCents)}</Badge> : <Link href={`/boerse/auftrag/${r.id}`}>{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</Link>}<SaveButton requestId={r.id} saved={r.savedBy.length > 0} /></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="tickets">
+            {rows.map((r) => {
+              const mine = r.quotes[0];
+              const href = `/boerse/auftrag/${r.id}`;
+              return (
+                <Ticket
+                  key={r.id} kind={r.kind} at={r.pickupAt} window={r.pickupWindowMinutes} from={r.pickupPlaceId} to={r.dropoffPlaceId} href={href}
+                  tag={r.invitations[0]?.status === "PENDING" ? <span className="badge warn">{t("Direktanfrage")}</span> : null}
+                  facts={<>
+                    <Load passengers={r.passengers} luggage={r.luggage} ski={r.skiEquipment} />
+                    <span>{r.vehicleCategory ? t(VEHICLE_LABEL[r.vehicleCategory]) : t("Fahrzeug beliebig")}</span>
+                    <span>{t("ca. {n}", { n: f.minutes(r.estimatedMinutes) })}</span>
+                    {r.flightNumber && <span>{t("Flug")} {r.flightNumber}</span>}
+                  </>}
+                  note={<><span>{r.requesterOrg.name}, {r.requesterOrg.city} · {t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</span> <Stars rating={stars.get(r.requesterOrg.id)} /></>}
+                  side={<>
+                    <PriceCell mode={r.priceMode} cents={r.priceCents} share={r.handoffSharePercent} />
+                    <span className="tk-acts">
+                      {mine ? <Badge status={mine.status}>{t("Ihr Angebot")} {f.money(mine.amountCents)}</Badge> : <Link href={href} className={r.priceMode === "FIXED" ? "btn accent" : "btn secondary"}>{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</Link>}
+                      <SaveButton requestId={r.id} saved={r.savedBy.length > 0} />
+                    </span>
+                  </>}
+                />
+              );
+            })}
+          </ul>
         )}
       </section>
     </>

@@ -1,6 +1,7 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import { EscalateSelect } from "@/components/EscalateSelect";
 import { PushSetup } from "@/components/PushSetup";
+import { SectionTabs } from "@/components/SectionTabs";
 import { AppShell } from "@/components/AppShell";
 import { OrgProfileFields } from "@/components/OrgProfileFields";
 import { Badge, Flash, type SP } from "@/components/ui";
@@ -39,6 +40,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
 
   return (
     <AppShell actor={actor}>
+      <SectionTabs actor={actor} area="org" current="/organization" />
       <h1>{t("Unternehmen")}</h1>
       <p className="sub">{t("Stammdaten, Beförderungsdaten und Verifizierung")}</p>
       <Flash searchParams={sp} />

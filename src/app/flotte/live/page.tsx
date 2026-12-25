@@ -1,6 +1,7 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SectionTabs } from "@/components/SectionTabs";
 import { AppShell } from "@/components/AppShell";
 import { LiveMap } from "@/components/LiveMap";
 import { Empty, Route } from "@/components/market";
@@ -31,6 +32,7 @@ export default async function LiveFleetPage({ searchParams }: { searchParams: SP
 
   return (
     <AppShell actor={actor} path="/flotte/live">
+      <SectionTabs actor={actor} area="fleet" current="/flotte/live" />
       <div className="head-row">
         <div>
           <h1>{t("Live-Karte")}</h1>

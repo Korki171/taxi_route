@@ -1,4 +1,5 @@
 import { SubmitButton } from "@/components/SubmitButton";
+import { Stops } from "@/components/Ticket";
 import { ShareLink } from "@/components/ShareLink";
 import { EscalateSelect } from "@/components/EscalateSelect";
 import Link from "next/link";
@@ -132,20 +133,23 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       <p className="back">
         <Link href={role === "market" ? "/boerse" : role === "requester" ? "/boerse?view=meine" : "/boerse?view=uebernommen"}>{t("← Zur Börse")}</Link>
       </p>
-      <div className="head-row">
+      <header className={`ride-head k-${r.kind}`}>
         <div>
-          <h1><Route from={r.pickupPlaceId} to={r.dropoffPlaceId} /></h1>
-          <p className="sub">
-            {referenceOf(r.number)} · {t("Abholung")} {f.dateTime(r.pickupAt)}{r.pickupWindowMinutes ? ` ± ${r.pickupWindowMinutes} min` : ""} · {t("Fahrzeit ca. {n}", { n: f.minutes(r.estimatedMinutes) })}
-          </p>
+          <p className="ride-kind">{t(RIDE_KIND_LABEL[r.kind])} · {referenceOf(r.number)}</p>
+          <h1><Stops from={r.pickupPlaceId} to={r.dropoffPlaceId} /></h1>
         </div>
+        <p className="ride-when">
+          <span>{f.day(r.pickupAt)}</span>
+          <strong>{f.time(r.pickupAt)}</strong>
+          <span>{r.pickupWindowMinutes ? `± ${r.pickupWindowMinutes} min · ` : ""}{t("Fahrzeit ca. {n}", { n: f.minutes(r.estimatedMinutes) })}</span>
+        </p>
         <div className="inline">
           {r.visibility === "INVITED" && <span className="badge neutral">{t("Gezielte Anfrage")}</span>}
           {role === "requester" && r.status === "OPEN" && openQuotes.length > 0 ? <Badge status="QUOTED">{t("Angebote erhalten")}</Badge> : <Badge status={r.status}>{t(TRANSFER_STATUS_LABEL[r.status])}</Badge>}
           {role === "market" && actorCan(actor, "jobs.accept") && <SaveButton requestId={r.id} saved={data.saved} />}
           {role === "requester" && r.status === "OPEN" && actorCan(actor, "transfers.request") && <Link href={`/boerse/auftrag/${r.id}/bearbeiten`} className="btn secondary">{t("Bearbeiten")}</Link>}
         </div>
-      </div>
+      </header>
       <Flash searchParams={sp} />
 
       {myInvitation?.status === "PENDING" && r.status === "OPEN" && (
@@ -161,7 +165,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       )}
 
       {stage >= 0 ? (
-        <div className="state-strip" aria-label={t("Fortschritt")}>
+        <div className={`state-strip k-${r.kind}`} aria-label={t("Fortschritt")}>
           {STAGES.map((s, i) => (
             <span key={s} className={i === stage ? "on" : i < stage ? "done" : undefined} aria-current={i === stage ? "step" : undefined}>{t(s)}</span>
           ))}
@@ -199,54 +203,9 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           </section>
         )}
         </div>
-        <div className="detail-col">
-        <section className="card">
-          <h2>{t("Preis")}</h2>
-          {booking ? (
-            <>
-              <p className="price-big">{f.money(booking.agreedPriceCents)}</p>
-              <p className="price-note">{t("Bestätigter Preis, verbindlich vereinbart am {date}", { date: f.dateTime(booking.acceptedAt) })}</p>
-              {booking.handoffShareCents > 0 && (
-                <dl className="kv handoff-split">
-                  <dt>{t("Abgabe-Anteil ({p} %)", { p: booking.handoffSharePercent })}</dt><dd>{f.money(booking.handoffShareCents)} {t("für {org}", { org: giver })}</dd>
-                  <dt>{t("Ausführendes Unternehmen")}</dt><dd className="price-fixed">{f.money(booking.agreedPriceCents - booking.handoffShareCents)}</dd>
-                </dl>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="price-big">
-                {r.priceCents ? f.money(r.priceCents) : t("offen")}
-              </p>
-              <p className="price-note">{t(priceStateLabel(r.priceMode))}{r.quoteDeadline ? ` · ${t("Angebote bis")} ${f.dateTime(r.quoteDeadline)}` : ""}</p>
-              {share > 0 && (
-                <dl className="kv handoff-split">
-                  <dt>{t("Abgabe-Anteil")}</dt><dd>{t("{p} % für {org}", { p: share, org: giver })}{listedSplit ? `, ${f.money(listedSplit.shareCents)}` : ""}</dd>
-                  <dt>{t("Für den Übernehmer")}</dt><dd className="price-fixed">{listedSplit ? f.money(listedSplit.providerCents) : t("Preis minus {p} %", { p: share })}</dd>
-                </dl>
-              )}
-            </>
-          )}
-          {(share > 0 || (booking?.handoffShareCents ?? 0) > 0) && <p className="price-note">{t("Den Anteil rechnen die Unternehmen direkt miteinander ab. Transferborsa erhält davon nichts.")}</p>}
-          <p className="price-note">{t("Keine Zahlungsabwicklung über die Plattform.")}</p>
-        </section>
-
-        <section className="card">
-          <h2>{t("Auftraggeber")}</h2>
-          <dl className="kv">
-            <dt>{t("Unternehmen")}</dt><dd>{r.requesterOrg.name}, {r.requesterOrg.city} <Badge status="VERIFIED">{t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</Badge> <Stars rating={stars.get(r.requesterOrg.id)} /></dd>
-            {r.requesterOrg.email && <><dt>{t("E-Mail")}</dt><dd>{r.requesterOrg.email}</dd></>}
-            {r.requesterOrg.phone && <><dt>{t("Telefon")}</dt><dd>{r.requesterOrg.phone}</dd></>}
-            {r.clientReference && <><dt>{t("Ihre Referenz")}</dt><dd>{r.clientReference}</dd></>}
-          </dl>
-          {role === "market" && <p className="price-note">{t("Adressen, Abholhinweise und Fahrgastdaten werden erst nach der verbindlichen Vergabe sichtbar.")}</p>}
-        </section>
-
-        </div>
-      </div>
-
+        <div className="detail-col detail-aside">
       {role === "market" && r.status === "OPEN" && (
-        <section className="card">
+        <section className="card act-card" id="aktion">
           {r.priceMode === "FIXED" && (
             <>
               <h2>{t("Zum Festpreis übernehmen")}</h2>
@@ -303,6 +262,50 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           )}
         </section>
       )}
+        <section className="card price-card">
+          <h2>{t("Preis")}</h2>
+          {booking ? (
+            <>
+              <p className="price-big">{f.money(booking.agreedPriceCents)}</p>
+              <p className="price-note">{t("Bestätigter Preis, verbindlich vereinbart am {date}", { date: f.dateTime(booking.acceptedAt) })}</p>
+              {booking.handoffShareCents > 0 && (
+                <dl className="kv handoff-split">
+                  <dt>{t("Abgabe-Anteil ({p} %)", { p: booking.handoffSharePercent })}</dt><dd>{f.money(booking.handoffShareCents)} {t("für {org}", { org: giver })}</dd>
+                  <dt>{t("Ausführendes Unternehmen")}</dt><dd className="price-fixed">{f.money(booking.agreedPriceCents - booking.handoffShareCents)}</dd>
+                </dl>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="price-big">
+                {r.priceCents ? f.money(r.priceCents) : t("offen")}
+              </p>
+              <p className="price-note">{t(priceStateLabel(r.priceMode))}{r.quoteDeadline ? ` · ${t("Angebote bis")} ${f.dateTime(r.quoteDeadline)}` : ""}</p>
+              {share > 0 && (
+                <dl className="kv handoff-split">
+                  <dt>{t("Abgabe-Anteil")}</dt><dd>{t("{p} % für {org}", { p: share, org: giver })}{listedSplit ? `, ${f.money(listedSplit.shareCents)}` : ""}</dd>
+                  <dt>{t("Für den Übernehmer")}</dt><dd className="price-fixed">{listedSplit ? f.money(listedSplit.providerCents) : t("Preis minus {p} %", { p: share })}</dd>
+                </dl>
+              )}
+            </>
+          )}
+          {(share > 0 || (booking?.handoffShareCents ?? 0) > 0) && <p className="price-note">{t("Den Anteil rechnen die Unternehmen direkt miteinander ab. Transferborsa erhält davon nichts.")}</p>}
+          <p className="price-note">{t("Keine Zahlungsabwicklung über die Plattform.")}</p>
+        </section>
+
+        <section className="card">
+          <h2>{t("Auftraggeber")}</h2>
+          <dl className="kv">
+            <dt>{t("Unternehmen")}</dt><dd>{r.requesterOrg.name}, {r.requesterOrg.city} <Badge status="VERIFIED">{t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</Badge> <Stars rating={stars.get(r.requesterOrg.id)} /></dd>
+            {r.requesterOrg.email && <><dt>{t("E-Mail")}</dt><dd>{r.requesterOrg.email}</dd></>}
+            {r.requesterOrg.phone && <><dt>{t("Telefon")}</dt><dd>{r.requesterOrg.phone}</dd></>}
+            {r.clientReference && <><dt>{t("Ihre Referenz")}</dt><dd>{r.clientReference}</dd></>}
+          </dl>
+          {role === "market" && <p className="price-note">{t("Adressen, Abholhinweise und Fahrgastdaten werden erst nach der verbindlichen Vergabe sichtbar.")}</p>}
+        </section>
+
+        </div>
+      </div>
 
       {role === "requester" && r.priceMode === "NEGOTIABLE" && (
         <section className="card">
@@ -705,6 +708,12 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             })}
           </ol>
         </section>
+      )}
+      {role === "market" && r.status === "OPEN" && (
+        <div className="act-bar">
+          <span><strong>{r.priceCents ? f.money(r.priceCents) : t("offen")}</strong> <span className="price-note">{t(priceStateLabel(r.priceMode))}</span></span>
+          <a href="#aktion" className="btn accent">{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</a>
+        </div>
       )}
     </AppShell>
   );

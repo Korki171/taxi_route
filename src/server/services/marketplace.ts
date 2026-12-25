@@ -1018,7 +1018,7 @@ export async function listBookings(
     orderBy: { request: { pickupAt: "asc" } },
     take: 200,
     include: {
-      request: { select: { id: true, number: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, passengers: true, luggage: true } },
+      request: { select: { id: true, number: true, kind: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, passengers: true, luggage: true } },
       providerOrg: { select: { id: true, name: true } },
       requesterOrg: { select: { id: true, name: true } },
     },

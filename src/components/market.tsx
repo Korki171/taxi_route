@@ -63,7 +63,7 @@ export async function SaveButton({ requestId, saved }: { requestId: string; save
       <input type="hidden" name="saved" value={saved ? "0" : "1"} />
       <SubmitButton className="save-btn">
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 1.75h9v12.5L8 10.75l-4.5 3.5z" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
-        {t(saved ? "Gemerkt" : "Merken")}
+        <span>{t(saved ? "Gemerkt" : "Merken")}</span>
       </SubmitButton>
     </form>
   );

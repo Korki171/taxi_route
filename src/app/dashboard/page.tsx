@@ -101,6 +101,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
     return {
       key,
       label: i === 0 ? t("Heute") : i === 1 ? t("Morgen") : new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-AT", { weekday: "short", day: "numeric", month: "numeric", timeZone: "Europe/Vienna" }).format(day),
+      rides: rides.map((b) => ({ id: b.id, kind: b.request.kind, own: b.providerOrgId === actor.org.id })),
       own: rides.filter((b) => b.providerOrgId === actor.org.id).length,
       handedOff: rides.filter((b) => b.providerOrgId !== actor.org.id).length,
     };
@@ -134,7 +135,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
         <section className="band" aria-label={t("Auftragsbörse")}>
           <ul className="band-figures">
             {figures.map((x) => (
-              <li key={x.href + x.label}>
+              <li key={x.href + x.label} className={x.hot ? "hot" : undefined}>
                 <Link href={x.href}>
                   <span className={x.hot ? "fig hot" : "fig"}>{x.n}</span>
                   <span className="fig-label">{x.label}</span>
@@ -185,7 +186,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
                     {next.map((b) => {
                       const asProvider = b.providerOrgId === actor.org.id;
                       return (
-                        <tr key={b.id}>
+                        <tr key={b.id} className={`ride-row k-${b.request.kind}`}>
                           <td className="nowrap">{f.dateTime(b.request.pickupAt)}</td>
                           <td>
                             <Route from={b.request.pickupPlaceId} to={b.request.dropoffPlaceId} href={`/boerse/auftrag/${b.request.id}`} />
@@ -213,8 +214,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
                   <li key={w.key} className={w.own + w.handedOff === 0 ? "free-day" : undefined}>
                     <span className="week-day">{w.label}</span>
                     <span className="week-bar" aria-hidden="true">
-                      <span className="own" style={{ width: `${(w.own / weekMax) * 100}%` }} />
-                      <span className="handed" style={{ width: `${(w.handedOff / weekMax) * 100}%` }} />
+                      {w.rides.map((r) => <span key={r.id} className={`k-${r.kind}${r.own ? "" : " handed"}`} style={{ width: `${100 / weekMax}%` }} />)}
                     </span>
                     <span className="week-n">
                       {w.own + w.handedOff === 0
@@ -239,7 +239,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
               {canMarket && (
                 <ul className="steps gap-top">
                   {kindCounts.map((x) => (
-                    <li key={x.kind}>
+                    <li key={x.kind} className={`kind-line k-${x.kind}`}>
                       <span>{t(RIDE_KIND_LABEL[x.kind as keyof typeof RIDE_KIND_LABEL])}</span>
                       <Link href={`/boerse?view=markt&kind=${x.kind}`}>{x.n === 1 ? t("1 offener Auftrag") : t("{n} offene Aufträge", { n: x.n })}</Link>
                     </li>

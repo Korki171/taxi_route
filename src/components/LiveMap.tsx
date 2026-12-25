@@ -319,7 +319,9 @@ export function LiveMap({ initial, text, locale }: { initial: LiveData; text: Li
               <button key={b} type="button" aria-pressed={basemap === b} onClick={() => switchBase(b)}>{b === "streets" ? text.streets : text.satellite}</button>
             ))}
           </div>
-          <ul className="map-key" aria-label={text.legend}>
+          <details className="map-legend">
+          <summary>{text.legend}</summary>
+          <ul className="map-key">
             <li><i className="key-car s-free" />{text.free}</li>
             <li><i className="key-car s-next" />{text.nextTrip}</li>
             <li><i className="key-car s-to-pickup" />{text.toPickup}</li>
@@ -329,6 +331,7 @@ export function LiveMap({ initial, text, locale }: { initial: LiveData; text: Li
             <li><i className="key-pin dropoff" />{text.dropoffPoint}</li>
             <li><i className="key-route" />{text.route}</li>
           </ul>
+          </details>
         </div>
         {sel && <RouteCard v={sel} now={now} text={text} time={time} />}
       </div>

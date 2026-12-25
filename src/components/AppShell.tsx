@@ -24,14 +24,13 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
   const items: NavItem[] = [];
   // Reisebüros: nur Übersicht, Aufträge und Konto, keine Börse und keine Flottenfunktionen.
   const isAgencyOnly = actorCan(actor, "transfers.request") && !actorCan(actor, "jobs.accept");
-  if (actor.org && !isDriver) items.push({ href: "/dashboard", label: t("Übersicht") });
-  if (isAgencyOnly) items.push({ href: "/boerse?view=meine", label: t("Meine Aufträge") });
-  else if (actorCan(actor, "jobs.accept") || actorCan(actor, "transfers.request")) items.push({ href: "/boerse", label: t("Börse") });
-  if (actorCan(actor, "fleet.manage")) items.push({ href: "/flotte/live", label: t("Live-Karte") }, { href: "/flotte", label: t("Flotte") });
-  if (isDriver) items.push({ href: "/fahrer", label: t("Meine Fahrten") });
-  if (actor.org && !isDriver) items.push({ href: "/organization", label: t("Unternehmen") }, { href: "/organization/members", label: t("Team") });
-  if (!isAgencyOnly && actorCan(actor, "documents.read")) items.push({ href: "/organization/documents", label: t("Nachweise") });
-  if (actor.isPlatformAdmin) items.push({ href: "/admin", label: t("Administration") });
+  if (actor.org && !isDriver) items.push({ href: "/dashboard", label: t("Übersicht"), icon: "home" });
+  if (isAgencyOnly) items.push({ href: "/boerse?view=meine", label: t("Meine Aufträge"), icon: "orders" });
+  else if (actorCan(actor, "jobs.accept") || actorCan(actor, "transfers.request")) items.push({ href: "/boerse", label: t("Börse"), icon: "orders" });
+  if (actorCan(actor, "fleet.manage")) items.push({ href: "/flotte", label: t("Flotte"), icon: "car" });
+  if (isDriver) items.push({ href: "/fahrer", label: t("Meine Fahrten"), icon: "car" });
+  if (actor.org && !isDriver) items.push({ href: "/organization", label: t("Unternehmen"), icon: "org" });
+  if (actor.isPlatformAdmin) items.push({ href: "/admin", label: t("Administration"), icon: "admin" });
 
   return (
     <>
@@ -44,7 +43,7 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
             items={items}
             name={actor.name}
             scope={actor.org ? `${actor.org.name} · ${t(ROLE_LABEL[actor.org.role])}` : undefined}
-            labels={{ nav: t("Hauptnavigation"), menu: t("Menü"), close: t("Schließen"), account: t("Konto und Organisation") }}
+            labels={{ nav: t("Hauptnavigation"), menu: t("Menü"), more: t("Mehr"), close: t("Schließen"), account: t("Konto und Organisation") }}
           >
             <div className="acct">
               {actor.org && (

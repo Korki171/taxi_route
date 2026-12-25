@@ -1,6 +1,7 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SectionTabs } from "@/components/SectionTabs";
 import { AppShell } from "@/components/AppShell";
 import { Empty, PlaceSelect, Route, VehicleSelect } from "@/components/market";
 import { Badge, Flash, type SP } from "@/components/ui";
@@ -27,6 +28,7 @@ export default async function FleetPage({ searchParams }: { searchParams: SP }) 
 
   return (
     <AppShell actor={actor}>
+      <SectionTabs actor={actor} area="fleet" current="/flotte" />
       <h1>{t("Flotte und freie Fahrten")}</h1>
       <p className="sub">{t("Fahrzeuge verwalten und Leerfahrten oder geplante Rückfahrten anbieten. Kennzeichen sind für andere Unternehmen nicht sichtbar.")}</p>
       <Flash searchParams={sp} />

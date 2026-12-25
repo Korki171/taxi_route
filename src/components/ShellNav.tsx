@@ -4,12 +4,27 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; icon: keyof typeof ICON };
 
-/** Längster passender Pfad gewinnt: /flotte/live markiert „Live-Karte“, nicht „Flotte“. */
+/** Zeichen der unteren Leiste am Handy, 24er-Raster, nur Linien. */
+const ICON = {
+  home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
+  orders: "M4 6h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4zM14 6v2m0 3v2m0 3v2",
+  car: "M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v2m10-2v2",
+  org: "M5 20V4h9v16M14 9h5v11M3 20h18M8 8h3M8 12h3M8 16h3",
+  admin: "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+};
+
+function Icon({ name }: { name: keyof typeof ICON }) {
+  return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[name]} /></svg>;
+}
+
+/** Längster passender Pfad gewinnt; Unterseiten zählen zu ihrem Bereich. */
 function currentHref(items: NavItem[], path: string) {
+  const base = (h: string) => h.split("?")[0];
   return items
-    .filter((i) => path === i.href || path.startsWith(i.href + "/"))
+    .filter((i) => path === base(i.href) || path.startsWith(base(i.href) + "/"))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
@@ -21,7 +36,7 @@ export function ShellNav({ items, name, scope, labels, children }: {
   items: NavItem[];
   name: string;
   scope?: string;
-  labels: { nav: string; menu: string; close: string; account: string };
+  labels: { nav: string; menu: string; more: string; close: string; account: string };
   children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -73,6 +88,15 @@ export function ShellNav({ items, name, scope, labels, children }: {
           <nav aria-label={labels.nav}>{links}</nav>
           {children}
         </div>
+      )}
+      {/* Am Handy: die wichtigsten Bereiche mit dem Daumen erreichbar */}
+      {items.length > 1 && (
+        <nav className="dock" aria-label={labels.nav}>
+          {items.slice(0, 4).map((i) => (
+            <Link key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}><Icon name={i.icon} />{i.label}</Link>
+          ))}
+          <button type="button" aria-expanded={open} aria-controls="shell-sheet" onClick={() => { setOpen((o) => !o); window.scrollTo({ top: 0 }); }}><Icon name="more" />{open ? labels.close : labels.more}</button>
+        </nav>
       )}
     </>
   );
