@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
-import { fmtDate, fmtDateTime, fmtMinutes, fmtTime } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtDay, fmtMinutes, fmtTime } from "@/lib/format";
 import { LOCALE_COOKIE, makeT, pickLocale, type Locale } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
 
@@ -15,6 +15,7 @@ export const getI18n = cache(async () => {
     f: {
       dateTime: (x: Date | null | undefined) => fmtDateTime(x, locale),
       date: (x: Date | null | undefined) => fmtDate(x, locale),
+      day: (x: Date | null | undefined) => fmtDay(x, locale),
       time: (x: Date | null | undefined) => fmtTime(x, locale),
       money: (c: number | null | undefined) => formatCents(c, locale),
       minutes: (m: number | null | undefined) => fmtMinutes(m),

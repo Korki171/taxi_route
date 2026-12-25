@@ -219,7 +219,7 @@ export async function takeOwnRequest(actor: Actor | null, requestId: string, inp
   const vehicleId = await ownVehicleId(actor, input.vehicleId);
   try {
     return await db.$transaction(async (tx) => {
-      const locked = await tx.transferRequest.updateMany({ where: { id: requestId, status: "OPEN" }, data: { status: "ASSIGNED" } });
+      const locked = await tx.transferRequest.updateMany({ where: { id: requestId, status: "OPEN", revision: req.revision }, data: { status: "ASSIGNED" } });
       if (locked.count !== 1) throw conflict("Dieser Auftrag wurde soeben vergeben.");
       const split = splitHandoff(req.priceCents ?? 0, 0);
       const booking = await tx.booking.create({

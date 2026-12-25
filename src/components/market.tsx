@@ -1,8 +1,10 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { PLACES, REGION_LABEL, placeName } from "@/lib/places";
 import { VEHICLE_LABEL } from "@/lib/labels";
 import type { VehicleCategory } from "@prisma/client";
 import { getI18n } from "@/server/i18n";
+import { setRequestSavedAction } from "@/app/actions";
 
 export async function Route({ from, to, href }: { from: string; to: string; href?: string }) {
   const { t } = await getI18n();
@@ -49,6 +51,21 @@ export async function Load({ passengers, luggage, ski }: { passengers: number; l
     <span className="nowrap">
       {t("{p} Pers. · {l} Gep.", { p: passengers, l: luggage })}{ski ? ` · ${t("{n} Ski", { n: ski })}` : ""}
     </span>
+  );
+}
+
+/** Auftrag merken oder die Merkung entfernen, für das ganze Unternehmen. */
+export async function SaveButton({ requestId, saved }: { requestId: string; saved: boolean }) {
+  const { t } = await getI18n();
+  return (
+    <form action={setRequestSavedAction}>
+      <input type="hidden" name="requestId" value={requestId} />
+      <input type="hidden" name="saved" value={saved ? "0" : "1"} />
+      <SubmitButton className="save-btn">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 1.75h9v12.5L8 10.75l-4.5 3.5z" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+        <span>{t(saved ? "Gemerkt" : "Merken")}</span>
+      </SubmitButton>
+    </form>
   );
 }
 

@@ -22,6 +22,8 @@ export type PushMessage = {
   tag?: string;
   /** Festpreis-Auftrag, der direkt aus der Mitteilung übernommen werden kann */
   takeRequestId?: string;
+  /** Stand des Auftrags beim Versand; nach einer Änderung ist die Übernahme aus der Mitteilung nicht mehr möglich */
+  takeRevision?: number;
   actions?: { action: "take" | "open"; title: string }[];
 };
 

@@ -1,3 +1,5 @@
+import { SubmitButton } from "@/components/SubmitButton";
+import { Stops } from "@/components/Ticket";
 import { ShareLink } from "@/components/ShareLink";
 import { EscalateSelect } from "@/components/EscalateSelect";
 import Link from "next/link";
@@ -5,7 +7,7 @@ import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import type { VehicleCategory } from "@prisma/client";
 import { AppShell } from "@/components/AppShell";
-import { Load, ProviderPicker, Route, VehicleSelect } from "@/components/market";
+import { Load, ProviderPicker, Route, SaveButton, VehicleSelect } from "@/components/market";
 import { Badge, Flash, StarMark, StarRow, Stars, type SP } from "@/components/ui";
 import { fmtDateTime, fmtMinutes, fmtTime } from "@/lib/format";
 import {
@@ -13,6 +15,7 @@ import {
   INVITATION_STATUS_LABEL,
   TRIP_STAGE_LABEL,
   QUOTE_STATUS_LABEL,
+  REQUEST_FIELD_LABEL,
   TRANSFER_STATUS_LABEL,
   RIDE_KIND_LABEL,
   VEHICLE_LABEL,
@@ -21,7 +24,9 @@ import {
 import { isCancelClosed, noShowAllowedFrom } from "@/lib/cancellation";
 import { splitHandoff } from "@/lib/handoff";
 import { formatCents } from "@/lib/money";
-import { placeName } from "@/lib/places";
+import { getPlace, placeName } from "@/lib/places";
+import { roadRoute } from "@/lib/road-routes";
+import { BoardMap } from "@/components/BoardMap";
 import { actorCan } from "@/server/authz/context";
 import { appUrl } from "@/server/email";
 import { AppError } from "@/server/errors";
@@ -32,6 +37,7 @@ import { listBookingDocuments } from "@/server/services/booking-extras";
 import { listBookingRatings, ratingDeadline, ratingSummaries } from "@/server/services/ratings";
 import { RATING_CATEGORIES, RATING_CATEGORY_LABEL } from "@/lib/rating-rules";
 import { getTransferRequest, listProviderDirectory, MAX_INVITATIONS, referenceOf } from "@/server/services/marketplace";
+import { markNotificationsRead } from "@/server/services/inbox";
 import { EVENT_LABEL } from "@/server/services/transfer-events";
 import { requireOrgActor } from "@/server/web";
 import { getI18n } from "@/server/i18n";
@@ -78,6 +84,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
     if (e instanceof AppError && e.code === "NOT_FOUND") notFound();
     throw e;
   });
+  await markNotificationsRead(actor, id).catch(() => 0);
   const { role, request: r, contacts, quotes, events, invitations } = data;
   const myInvitation = role === "market" ? invitations[0] : undefined;
   const canInvite = role === "requester" && r.status === "OPEN" && actorCan(actor, "transfers.request") && invitations.length < MAX_INVITATIONS;
@@ -87,6 +94,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   const myQuote = role === "market" ? quotes[0] : undefined;
   const openQuotes = quotes.filter((q) => q.status === "SUBMITTED");
   const vehicles = role === "market" && actorCan(actor, "fleet.manage") ? (await listVehicles(actor)).filter((v) => v.active) : [];
+  const tripLine = t("{route}, Abholung {pickup}.", { route: `${t(placeName(r.pickupPlaceId))} → ${t(placeName(r.dropoffPlaceId))}`, pickup: f.dateTime(r.pickupAt) });
   const stage = stageIndex(r.status, role === "requester" ? openQuotes.length > 0 : !!myQuote);
   const orgName = (orgId: string | null) =>
     orgId === actor.org.id ? t("Ihr Unternehmen")
@@ -124,23 +132,37 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   const giver = role === "requester" ? t("Ihr Unternehmen") : r.requesterOrg.name;
   const listedSplit = share > 0 && r.priceCents ? splitHandoff(r.priceCents, share) : null;
 
+  const ends = [r.pickupPlaceId, r.dropoffPlaceId].flatMap((p) => getPlace(p) ?? []).map((p) => ({ id: p.id, name: t(p.name), lat: p.lat, lng: p.lng, jobs: [] }));
+
   return (
     <AppShell actor={actor}>
       <p className="back">
         <Link href={role === "market" ? "/boerse" : role === "requester" ? "/boerse?view=meine" : "/boerse?view=uebernommen"}>{t("← Zur Börse")}</Link>
       </p>
-      <div className="head-row">
+      <header className={`ride-head k-${r.kind}`}>
         <div>
-          <h1><Route from={r.pickupPlaceId} to={r.dropoffPlaceId} /></h1>
-          <p className="sub">
-            {referenceOf(r.number)} · {t("Abholung")} {f.dateTime(r.pickupAt)}{r.pickupWindowMinutes ? ` ± ${r.pickupWindowMinutes} min` : ""} · {t("Fahrzeit ca. {n}", { n: f.minutes(r.estimatedMinutes) })}
-          </p>
+          <p className="ride-kind">{t(RIDE_KIND_LABEL[r.kind])} · {referenceOf(r.number)}</p>
+          <h1><Stops from={r.pickupPlaceId} to={r.dropoffPlaceId} /></h1>
         </div>
+        <p className="ride-when">
+          <span>{f.day(r.pickupAt)}</span>
+          <strong>{f.time(r.pickupAt)}</strong>
+          <span>{r.pickupWindowMinutes ? `± ${r.pickupWindowMinutes} min · ` : ""}{t("Fahrzeit ca. {n}", { n: f.minutes(r.estimatedMinutes) })}</span>
+        </p>
         <div className="inline">
           {r.visibility === "INVITED" && <span className="badge neutral">{t("Gezielte Anfrage")}</span>}
-          <Badge status={r.status}>{t(TRANSFER_STATUS_LABEL[r.status])}</Badge>
+          {role === "requester" && r.status === "OPEN" && openQuotes.length > 0 ? <Badge status="QUOTED">{t("Angebote erhalten")}</Badge> : <Badge status={r.status}>{t(TRANSFER_STATUS_LABEL[r.status])}</Badge>}
+          {role === "market" && actorCan(actor, "jobs.accept") && <SaveButton requestId={r.id} saved={data.saved} />}
+          {role === "requester" && r.status === "OPEN" && actorCan(actor, "transfers.request") && <Link href={`/boerse/auftrag/${r.id}/bearbeiten`} className="btn secondary">{t("Bearbeiten")}</Link>}
+          {role === "requester" && actorCan(actor, "transfers.request") && (
+            <>
+              <Link href={`/boerse/neu?vorlage=${r.id}`}>{t("Noch einmal einstellen")}</Link>
+              <Link href={`/boerse/neu?vorlage=${r.id}&rueck=1`}>{t("Rückfahrt einstellen")}</Link>
+            </>
+          )}
         </div>
-      </div>
+        <BoardMap points={ends} rides={[{ id: r.id, path: roadRoute(r.pickupPlaceId, r.dropoffPlaceId) }]} label={t("Karte der Strecke")} />
+      </header>
       <Flash searchParams={sp} />
 
       {myInvitation?.status === "PENDING" && r.status === "OPEN" && (
@@ -150,13 +172,13 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           <form action={declineInvitationAction} className="inline decline">
             <input type="hidden" name="requestId" value={r.id} />
             <input name="note" maxLength={300} placeholder={t("Grund, optional (z. B. kein Fahrzeug frei)")} aria-label={t("Grund der Ablehnung")} />
-            <button type="submit" className="secondary">{t("Anfrage ablehnen")}</button>
+            <SubmitButton className="secondary">{t("Anfrage ablehnen")}</SubmitButton>
           </form>
         </section>
       )}
 
       {stage >= 0 ? (
-        <div className="state-strip" aria-label={t("Fortschritt")}>
+        <div className={`state-strip k-${r.kind}`} aria-label={t("Fortschritt")}>
           {STAGES.map((s, i) => (
             <span key={s} className={i === stage ? "on" : i < stage ? "done" : undefined} aria-current={i === stage ? "step" : undefined}>{t(s)}</span>
           ))}
@@ -194,8 +216,66 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           </section>
         )}
         </div>
-        <div className="detail-col">
-        <section className="card">
+        <div className="detail-col detail-aside">
+      {role === "market" && r.status === "OPEN" && (
+        <section className="card act-card" id="aktion">
+          {r.priceMode === "FIXED" && (
+            <>
+              <h2>{t("Zum Festpreis übernehmen")}</h2>
+              <p className="muted">{t("Mit der Übernahme ist der Auftrag verbindlich vergeben. Wer zuerst bestätigt, erhält ihn, eine doppelte Vergabe ist ausgeschlossen.")}</p>
+              {listedSplit && <p className="price-note price-share">{t("{org} behält {p} % ({share}). Sie fahren für {amount}.", { org: r.requesterOrg.name, p: share, share: f.money(listedSplit.shareCents), amount: f.money(listedSplit.providerCents) })}</p>}
+              <p className="price-note">{r.cancellationTerms
+                ? t("Mit der Übernahme gelten die Stornobedingungen von {org}: {terms}", { org: r.requesterOrg.name, terms: r.cancellationTerms })
+                : t("Mit der Übernahme gilt: Es sind keine Stornobedingungen vereinbart.")}</p>
+              <form action={takeFixedPriceAction} className="inline">
+                <input type="hidden" name="requestId" value={r.id} />
+                <input type="hidden" name="revision" value={r.revision} />
+                {vehicles.length > 0 && (
+                  <select name="vehicleId" defaultValue="" aria-label={t("Fahrzeug")}>
+                    <option value="">{t("Fahrzeug später zuweisen")}</option>
+                    {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label} · {t(VEHICLE_LABEL[v.category])} · {t("{n} Plätze", { n: v.seats })}</option>)}
+                  </select>
+                )}
+                <SubmitButton className="accent" confirm={{ title: t("Fahrt für {price} verbindlich übernehmen?", { price: f.money(r.priceCents) }), text: `${tripLine} ${r.cancellationTerms ? t("Stornobedingungen: {terms}", { terms: r.cancellationTerms }) : t("Es sind keine Stornobedingungen vereinbart.")}`, yes: t("Verbindlich übernehmen"), no: t("Abbrechen") }}>{t("Für {price} verbindlich übernehmen", { price: f.money(r.priceCents) })}</SubmitButton>
+              </form>
+            </>
+          )}
+          {r.priceMode === "NEGOTIABLE" && actorCan(actor, "quotes.submit") && (
+            <>
+              <h2>{myQuote?.status === "SUBMITTED" ? t("Ihr Angebot ändern") : t("Angebot abgeben")}</h2>
+              {myQuote && <p><Badge status={myQuote.status}>{t(QUOTE_STATUS_LABEL[myQuote.status])}</Badge> {f.money(myQuote.amountCents)} · {t(VEHICLE_LABEL[myQuote.vehicleCategory])}{share > 0 ? ` · ${t("Sie erhalten {amount}", { amount: f.money(splitHandoff(myQuote.amountCents, share).providerCents) })}` : ""}</p>}
+              {share > 0 && <p className="price-note price-share">{t("Ihr Preis ist der Fahrpreis. Davon behält {org} {p} % als Abgabe-Anteil.", { org: r.requesterOrg.name, p: share })}</p>}
+              <p className="price-note">{r.cancellationTerms
+                ? t("Wird Ihr Angebot angenommen, gelten die Stornobedingungen von {org}: {terms}", { org: r.requesterOrg.name, terms: r.cancellationTerms })
+                : t("Wird Ihr Angebot angenommen, gilt: Es sind keine Stornobedingungen vereinbart.")}</p>
+              {(!myQuote || myQuote.status === "SUBMITTED" || myQuote.status === "WITHDRAWN") && (
+                <form action={submitQuoteAction} className="stack">
+                  <input type="hidden" name="requestId" value={r.id} />
+                  <input type="hidden" name="revision" value={r.revision} />
+                  <div className="fields">
+                    <label>{t("Ihr Preis in €")}<input name="amount" inputMode="decimal" required defaultValue={myQuote ? (myQuote.amountCents / 100).toFixed(2).replace(".", ",") : ""} /></label>
+                    <label>{t("Fahrzeug")}<VehicleSelect name="vehicleCategory" required defaultValue={myQuote?.vehicleCategory ?? r.vehicleCategory ?? undefined} /></label>
+                    <label>{t("Gültig bis")}<input type="datetime-local" name="validUntil" /></label>
+                  </div>
+                  <label>{t("Nachricht an den Auftraggeber")}<textarea name="message" rows={2} maxLength={500} defaultValue={myQuote?.message ?? ""} /></label>
+                  <div className="inline">
+                    <SubmitButton className="accent">{myQuote?.status === "SUBMITTED" ? t("Angebot aktualisieren") : t("Angebot abgeben")}</SubmitButton>
+                  </div>
+                </form>
+              )}
+              {myQuote?.status === "SUBMITTED" && (
+                <form action={withdrawQuoteAction} className="gap-top">
+                  <input type="hidden" name="requestId" value={r.id} />
+                  <input type="hidden" name="quoteId" value={myQuote.id} />
+                  <SubmitButton className="link">{t("Angebot zurückziehen")}</SubmitButton>
+                </form>
+              )}
+              <p className="price-note">{t("Ein Angebot ist erst verbindlich, wenn der Auftraggeber es annimmt.")}</p>
+            </>
+          )}
+        </section>
+      )}
+        <section className="card price-card">
           <h2>{t("Preis")}</h2>
           {booking ? (
             <>
@@ -240,63 +320,6 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         </div>
       </div>
 
-      {role === "market" && r.status === "OPEN" && (
-        <section className="card">
-          {r.priceMode === "FIXED" && (
-            <>
-              <h2>{t("Zum Festpreis übernehmen")}</h2>
-              <p className="muted">{t("Mit der Übernahme ist der Auftrag verbindlich vergeben. Wer zuerst bestätigt, erhält ihn, eine doppelte Vergabe ist ausgeschlossen.")}</p>
-              {listedSplit && <p className="price-note price-share">{t("{org} behält {p} % ({share}). Sie fahren für {amount}.", { org: r.requesterOrg.name, p: share, share: f.money(listedSplit.shareCents), amount: f.money(listedSplit.providerCents) })}</p>}
-              <p className="price-note">{r.cancellationTerms
-                ? t("Mit der Übernahme gelten die Stornobedingungen von {org}: {terms}", { org: r.requesterOrg.name, terms: r.cancellationTerms })
-                : t("Mit der Übernahme gilt: Es sind keine Stornobedingungen vereinbart.")}</p>
-              <form action={takeFixedPriceAction} className="inline">
-                <input type="hidden" name="requestId" value={r.id} />
-                {vehicles.length > 0 && (
-                  <select name="vehicleId" defaultValue="" aria-label={t("Fahrzeug")}>
-                    <option value="">{t("Fahrzeug später zuweisen")}</option>
-                    {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label} · {t(VEHICLE_LABEL[v.category])} · {t("{n} Plätze", { n: v.seats })}</option>)}
-                  </select>
-                )}
-                <button type="submit" className="accent">{t("Für {price} verbindlich übernehmen", { price: f.money(r.priceCents) })}</button>
-              </form>
-            </>
-          )}
-          {r.priceMode === "NEGOTIABLE" && actorCan(actor, "quotes.submit") && (
-            <>
-              <h2>{myQuote?.status === "SUBMITTED" ? t("Ihr Angebot ändern") : t("Angebot abgeben")}</h2>
-              {myQuote && <p><Badge status={myQuote.status}>{t(QUOTE_STATUS_LABEL[myQuote.status])}</Badge> {f.money(myQuote.amountCents)} · {t(VEHICLE_LABEL[myQuote.vehicleCategory])}{share > 0 ? ` · ${t("Sie erhalten {amount}", { amount: f.money(splitHandoff(myQuote.amountCents, share).providerCents) })}` : ""}</p>}
-              {share > 0 && <p className="price-note price-share">{t("Ihr Preis ist der Fahrpreis. Davon behält {org} {p} % als Abgabe-Anteil.", { org: r.requesterOrg.name, p: share })}</p>}
-              <p className="price-note">{r.cancellationTerms
-                ? t("Wird Ihr Angebot angenommen, gelten die Stornobedingungen von {org}: {terms}", { org: r.requesterOrg.name, terms: r.cancellationTerms })
-                : t("Wird Ihr Angebot angenommen, gilt: Es sind keine Stornobedingungen vereinbart.")}</p>
-              {(!myQuote || myQuote.status === "SUBMITTED" || myQuote.status === "WITHDRAWN") && (
-                <form action={submitQuoteAction} className="stack">
-                  <input type="hidden" name="requestId" value={r.id} />
-                  <div className="fields">
-                    <label>{t("Ihr Preis in €")}<input name="amount" inputMode="decimal" required defaultValue={myQuote ? (myQuote.amountCents / 100).toFixed(2).replace(".", ",") : ""} /></label>
-                    <label>{t("Fahrzeug")}<VehicleSelect name="vehicleCategory" required defaultValue={myQuote?.vehicleCategory ?? r.vehicleCategory ?? undefined} /></label>
-                    <label>{t("Gültig bis")}<input type="datetime-local" name="validUntil" /></label>
-                  </div>
-                  <label>{t("Nachricht an den Auftraggeber")}<textarea name="message" rows={2} maxLength={500} defaultValue={myQuote?.message ?? ""} /></label>
-                  <div className="inline">
-                    <button type="submit" className="accent">{myQuote?.status === "SUBMITTED" ? t("Angebot aktualisieren") : t("Angebot abgeben")}</button>
-                  </div>
-                </form>
-              )}
-              {myQuote?.status === "SUBMITTED" && (
-                <form action={withdrawQuoteAction} className="gap-top">
-                  <input type="hidden" name="requestId" value={r.id} />
-                  <input type="hidden" name="quoteId" value={myQuote.id} />
-                  <button type="submit" className="link">{t("Angebot zurückziehen")}</button>
-                </form>
-              )}
-              <p className="price-note">{t("Ein Angebot ist erst verbindlich, wenn der Auftraggeber es annimmt.")}</p>
-            </>
-          )}
-        </section>
-      )}
-
       {role === "requester" && r.priceMode === "NEGOTIABLE" && (
         <section className="card">
           <h2>{t("Angebote vergleichen")}</h2>
@@ -318,12 +341,13 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                             <form action={acceptQuoteAction}>
                               <input type="hidden" name="requestId" value={r.id} />
                               <input type="hidden" name="quoteId" value={q.id} />
-                              <button type="submit">{t("Annehmen")}</button>
+                              <input type="hidden" name="amountCents" value={q.amountCents} />
+                              <SubmitButton confirm={{ title: t("Angebot von {org} für {price} annehmen?", { org: q.providerOrg.name, price: f.money(q.amountCents) }), text: `${tripLine} ${t("Die Buchung ist dann verbindlich, alle anderen Angebote werden abgelehnt.")}`, yes: t("Verbindlich annehmen"), no: t("Abbrechen") }}>{t("Annehmen")}</SubmitButton>
                             </form>
                             <form action={rejectQuoteAction}>
                               <input type="hidden" name="requestId" value={r.id} />
                               <input type="hidden" name="quoteId" value={q.id} />
-                              <button type="submit" className="link">{t("Ablehnen")}</button>
+                              <SubmitButton className="link">{t("Ablehnen")}</SubmitButton>
                             </form>
                           </div>
                         )}
@@ -363,7 +387,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           {r.visibility === "INVITED" && r.status === "OPEN" && (
             <form action={openToMarketAction} className="gap-top">
               <input type="hidden" name="requestId" value={r.id} />
-              <button type="submit" className="secondary">{t("Für die ganze Börse freigeben")}</button>
+              <SubmitButton className="secondary">{t("Für die ganze Börse freigeben")}</SubmitButton>
             </form>
           )}
           {canInvite && moreProviders.length > 0 && (
@@ -372,7 +396,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               <form action={inviteProvidersAction} className="stack gap-top">
                 <input type="hidden" name="requestId" value={r.id} />
                 <ProviderPicker providers={moreProviders} />
-                <div><button type="submit">{t("Ausgewählte anfragen")}</button></div>
+                <div><SubmitButton>{t("Ausgewählte anfragen")}</SubmitButton></div>
               </form>
             </details>
           )}
@@ -408,6 +432,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           <p className="price-note">{t("Der Leistungsumfang ist zum Zeitpunkt der Vereinbarung festgehalten und ändert sich nicht mehr.")}</p>
           <div className="actions-row gap-top">
             <a href={`/api/bookings/${booking.id}/confirmation`} className="btn secondary" target="_blank" rel="noopener">{t("Auftragsbestätigung (PDF)")}</a>
+            {booking.status === "CONFIRMED" && <a href={`/api/bookings/${booking.id}/kalender`} className="btn secondary">{t("In den Kalender")}</a>}
             {cancelClosed && <a href={`/api/bookings/${booking.id}/storno-beleg`} className="btn secondary" target="_blank" rel="noopener">{t("Storno-Beleg (PDF)")}</a>}
             {trackUrl && (
               <>
@@ -420,7 +445,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <input type="hidden" name="requestId" value={r.id} />
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="to" value="start" />
-                <button type="submit">{t("Fahrt beginnen")}</button>
+                <SubmitButton>{t("Fahrt beginnen")}</SubmitButton>
               </form>
             )}
             {role === "provider" && noShowOpen && (
@@ -428,7 +453,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <input type="hidden" name="requestId" value={r.id} />
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="to" value="no_show" />
-                <button type="submit" className="danger">{t("Fahrgast nicht erschienen")}</button>
+                <SubmitButton className="danger" confirm={{ title: t("Fahrgast als nicht erschienen melden?"), text: t("Die Fahrt wird damit beendet. Das lässt sich nicht zurücknehmen."), yes: t("Nicht erschienen melden"), no: t("Abbrechen") }}>{t("Fahrgast nicht erschienen")}</SubmitButton>
               </form>
             )}
             {role === "provider" && (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") && (
@@ -437,7 +462,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="to" value="complete" />
                 <input name="note" placeholder={t("Notiz, optional")} aria-label={t("Notiz")} />
-                <button type="submit" className="secondary">{t("Als durchgeführt melden")}</button>
+                <SubmitButton className="secondary">{t("Als durchgeführt melden")}</SubmitButton>
               </form>
             )}
           </div>
@@ -450,7 +475,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <textarea name="note" rows={2} maxLength={1000} required />
                 <span className="price-note">{t("Steht im Verlauf und auf dem Storno-Beleg. Den Status ändert sie nicht, klären müssen Sie das direkt miteinander.")}</span>
               </label>
-              <div><button type="submit" className="secondary">{t("Stellungnahme abgeben")}</button></div>
+              <div><SubmitButton className="secondary">{t("Stellungnahme abgeben")}</SubmitButton></div>
             </form>
           )}
           {booking.status !== "CANCELLED" && booking.status !== "DISPUTED" && booking.status !== "NO_SHOW" && (
@@ -463,7 +488,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                     <input type="hidden" name="bookingId" value={booking.id} />
                     <input type="hidden" name="to" value="return" />
                     <input name="note" required placeholder={t("Grund der Rückgabe")} aria-label={t("Grund der Rückgabe")} />
-                    <button type="submit" className="danger">{t("Auftrag zurückgeben")}</button>
+                    <SubmitButton className="danger" confirm={{ title: t("Auftrag zurückgeben?"), text: `${tripLine} ${t("Der Auftrag wird wieder frei, der Auftraggeber wird informiert.")}`, yes: t("Auftrag zurückgeben"), no: t("Abbrechen") }}>{t("Auftrag zurückgeben")}</SubmitButton>
                   </form>
                 )}
                 {booking.status === "CONFIRMED" && (
@@ -479,7 +504,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                     <input type="hidden" name="bookingId" value={booking.id} />
                     <input type="hidden" name="to" value="cancel" />
                     <input name="note" required placeholder={t("Grund der Stornierung")} aria-label={t("Grund der Stornierung")} />
-                    <button type="submit" className="danger">{t("Buchung stornieren")}</button>
+                    <SubmitButton className="danger" confirm={{ title: t("Buchung stornieren?"), text: `${tripLine} ${booking.cancellationTerms ? t("Stornobedingungen: {terms}", { terms: booking.cancellationTerms }) : t("Es sind keine Stornobedingungen vereinbart.")} ${t("Das lässt sich nicht zurücknehmen.")}`, yes: t("Buchung stornieren"), no: t("Abbrechen") }}>{t("Buchung stornieren")}</SubmitButton>
                   </form>
                 )}
                 <form action={bookingTransitionAction} className="inline">
@@ -487,7 +512,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="bookingId" value={booking.id} />
                   <input type="hidden" name="to" value="dispute" />
                   <input name="note" required placeholder={t("Was ist passiert?")} aria-label={t("Problembeschreibung")} />
-                  <button type="submit" className="danger">{t("Problem melden")}</button>
+                  <SubmitButton className="danger">{t("Problem melden")}</SubmitButton>
                 </form>
               </div>
             </details>
@@ -513,7 +538,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               ))}
               <label>{t("Kommentar, optional")}<textarea name="comment" rows={2} maxLength={300} placeholder={t("z. B. pünktlich, sauberes Fahrzeug, schnell bezahlt")} /></label>
               {rateDeadline && <p className="price-note">{t("Bewerten können Sie bis {date}. Sichtbar wird Ihre Bewertung, sobald {org} ebenfalls bewertet hat.", { date: f.date(rateDeadline), org: otherName })}</p>}
-              <div><button type="submit">{t("Bewertung abgeben")}</button></div>
+              <div><SubmitButton>{t("Bewertung abgeben")}</SubmitButton></div>
             </form>
           )}
           {myRating && (
@@ -530,7 +555,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="ratingId" value={myRating.id} />
                   <input name="reason" placeholder={t("Grund, optional")} aria-label={t("Grund der Meldung")} maxLength={500} />
-                  <button type="submit" className="secondary">{t("Antwort melden")}</button>
+                  <SubmitButton className="secondary">{t("Antwort melden")}</SubmitButton>
                 </form>
               )}
             </div>
@@ -546,7 +571,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="ratingId" value={theirRating.id} />
                   <label>{t("Antworten, einmal möglich")}<textarea name="reply" rows={2} maxLength={300} required /></label>
-                  <div><button type="submit" className="secondary">{t("Antwort senden")}</button></div>
+                  <div><SubmitButton className="secondary">{t("Antwort senden")}</SubmitButton></div>
                 </form>
               )}
               {theirRating.comment && !theirRating.reportedByMe && (
@@ -554,7 +579,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="ratingId" value={theirRating.id} />
                   <input name="reason" placeholder={t("Grund, optional")} aria-label={t("Grund der Meldung")} maxLength={500} />
-                  <button type="submit" className="secondary">{t("Kommentar melden")}</button>
+                  <SubmitButton className="secondary">{t("Kommentar melden")}</SubmitButton>
                 </form>
               )}
             </div>
@@ -591,20 +616,20 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             <form action={setEscalationAction} className="actions-row">
               <input type="hidden" name="requestId" value={r.id} />
               <label>{t("Automatisch weitergeben nach")}<EscalateSelect name="escalateAfterMinutes" value={r.escalateAfterMinutes} /></label>
-              <button type="submit" className="secondary">{t("Speichern")}</button>
+              <SubmitButton className="secondary">{t("Speichern")}</SubmitButton>
             </form>
           )}
           <div className="actions-row">
             {actorCan(actor, "jobs.accept") && (
               <form action={takeOwnRequestAction}>
                 <input type="hidden" name="requestId" value={r.id} />
-                <button type="submit" className="accent">{t("Selbst fahren")}</button>
+                <SubmitButton className="accent">{t("Selbst fahren")}</SubmitButton>
               </form>
             )}
             {r.audience !== "MARKET" && (
               <form action={advanceAudienceAction}>
                 <input type="hidden" name="requestId" value={r.id} />
-                <button type="submit" className="secondary">{t(r.audience === "OWN" ? "Jetzt an Partner weitergeben" : "Jetzt an die ganze Börse")}</button>
+                <SubmitButton className="secondary">{t(r.audience === "OWN" ? "Jetzt an Partner weitergeben" : "Jetzt an die ganze Börse")}</SubmitButton>
               </form>
             )}
           </div>
@@ -614,7 +639,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       {role === "requester" && r.status === "OPEN" && (
         <form action={cancelTransferRequestAction} className="gap-bottom">
           <input type="hidden" name="requestId" value={r.id} />
-          <button type="submit" className="danger">{t("Auftrag zurückziehen")}</button>
+          <SubmitButton className="danger" confirm={{ title: t("Auftrag zurückziehen?"), text: `${tripLine} ${t("Offene Angebote verfallen. Das lässt sich nicht zurücknehmen.")}`, yes: t("Auftrag zurückziehen"), no: t("Abbrechen") }}>{t("Auftrag zurückziehen")}</SubmitButton>
         </form>
       )}
 
@@ -642,7 +667,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="threadOrgId" value={th.threadOrgId} />
                   <textarea name="body" rows={2} maxLength={1000} required aria-label={t("Nachricht")} placeholder={t("Nachricht schreiben")} />
-                  <div><button type="submit" className="secondary">{t("Senden")}</button></div>
+                  <div><SubmitButton className="secondary">{t("Senden")}</SubmitButton></div>
                 </form>
               )}
             </div>
@@ -671,7 +696,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <label>{t("Bezeichnung")}<input name="title" maxLength={160} placeholder={t("z. B. Voucher, Flugticket")} /></label>
                 <label>{t("Datei")}{" "}<small>{t("PDF, PNG oder JPEG, max. 5 MB")}</small><input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
               </div>
-              <div><button type="submit" className="secondary">{t("Hochladen")}</button></div>
+              <div><SubmitButton className="secondary">{t("Hochladen")}</SubmitButton></div>
             </form>
           )}
         </section>
@@ -682,13 +707,14 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           <h2>{t("Verlauf")}</h2>
           <ol className="timeline">
             {events.map((e) => {
-              const d = (e.data ?? {}) as { note?: string; amountCents?: number };
+              const d = (e.data ?? {}) as { note?: string; amountCents?: number; changed?: string[] };
               return (
                 <li key={e.id}>
                   <time dateTime={e.createdAt.toISOString()}>{f.dateTime(e.createdAt)}</time>
                   <span>
                     {t(EVENT_LABEL[e.type] ?? e.type)} · {orgName(e.actorOrgId)}
                     {typeof d.amountCents === "number" ? `, ${f.money(d.amountCents)}` : ""}
+                    {d.changed?.length ? <span className="price-note">{d.changed.map((k) => t(REQUEST_FIELD_LABEL[k] ?? k)).join(", ")}</span> : null}
                     {d.note ? <span className="price-note">„{d.note}“</span> : null}
                   </span>
                 </li>
@@ -696,6 +722,12 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             })}
           </ol>
         </section>
+      )}
+      {role === "market" && r.status === "OPEN" && (
+        <div className="act-bar">
+          <span><strong>{r.priceCents ? f.money(r.priceCents) : t("offen")}</strong> <span className="price-note">{t(priceStateLabel(r.priceMode))}</span></span>
+          <a href="#aktion" className="btn accent">{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</a>
+        </div>
       )}
     </AppShell>
   );

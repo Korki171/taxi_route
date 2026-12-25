@@ -46,7 +46,7 @@ async function take(d) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestId: d.takeRequestId }),
+      body: JSON.stringify({ requestId: d.takeRequestId, revision: d.takeRevision }),
     });
     const r = await res.json();
     if (!r.title) throw new Error("no answer");

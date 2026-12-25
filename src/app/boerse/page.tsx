@@ -1,11 +1,14 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { escalateDueRequests } from "@/server/services/partners";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { Ticket } from "@/components/Ticket";
 import { PushSetup } from "@/components/PushSetup";
-import { Empty, Load, PlaceSelect, Route, VehicleSelect } from "@/components/market";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { Empty, Load, PlaceSelect, Route, SaveButton, VehicleSelect } from "@/components/market";
 import { Badge, Flash, Stars, type SP } from "@/components/ui";
-import { BoardMap, type BoardMapPoint } from "@/components/BoardMap";
+import { BoardMap, type BoardMapPoint, type BoardMapRide } from "@/components/BoardMap";
 import { ratingSummaries } from "@/server/services/ratings";
 import { fmtDateTime, fmtMinutes, fmtTime } from "@/lib/format";
 import {
@@ -18,6 +21,7 @@ import {
   VEHICLE_LABEL,
 } from "@/lib/labels";
 import { formatCents } from "@/lib/money";
+import { roadRoute } from "@/lib/road-routes";
 import { REGION_LABEL, getPlace, placeName } from "@/lib/places";
 import { actorCan, type OrgActor } from "@/server/authz/context";
 import { listMarketCapacity } from "@/server/services/fleet";
@@ -63,7 +67,12 @@ const GROUPS: { id: string; label: string; views: string[] }[] = [
 /** Chips: „Neue Aufträge“ ist ein Filter (Schalter im Filter), kein eigener Knopf. */
 const CHIP_HIDDEN = new Set(["neu"]);
 
-const FILTER_KEYS = ["from", "to", "radiusKm", "nearMe", "fromRegion", "toRegion", "country", "dateFrom", "dateTo", "vehicleCategory", "minPassengers", "maxPassengers", "maxPrice", "priceMode", "kind", "newOnly"];
+const FILTER_KEYS = ["from", "to", "radiusKm", "nearMe", "fromRegion", "toRegion", "country", "dateFrom", "dateTo", "vehicleCategory", "minPassengers", "maxPassengers", "maxPrice", "priceMode", "kind", "newOnly", "saved"];
+/** Bleibt beim Wechsel zwischen Fahrtarten, Karte und gemerkten Aufträgen erhalten, zählt aber nicht als Filter. */
+const QUERY_KEYS = [...FILTER_KEYS, "sort"];
+const SORT_LABEL = { pickup: "Abholzeit", newest: "Neueste", price_desc: "Höchster Preis", price_asc: "Niedrigster Preis" };
+/** Ansichten, in denen von außen Neues dazukommt */
+const LIVE_VIEWS = new Set(["markt", "neu", "anfragen", "meine", "angebote"]);
 
 async function PriceCell({ mode, cents, share = 0 }: { mode: "FIXED" | "NEGOTIABLE"; cents: number | null; share?: number }) {
   const { t, f } = await getI18n();
@@ -89,9 +98,9 @@ export default async function BoersePage({ searchParams }: { searchParams: SP })
 
   return (
     <AppShell actor={actor}>
-      <div className="head-row">
+      <div className="head-row board-head">
         <div>
-          <h1>{t("Auftragsbörse")}</h1>
+          <h1>{groups.length === 1 ? t(group.label) : t("Auftragsbörse")}</h1>
           <p className="sub">{t("Transferaufträge, Angebote und freie Kapazitäten zwischen geprüften Unternehmen")}</p>
         </div>
         <div className="inline">
@@ -101,7 +110,9 @@ export default async function BoersePage({ searchParams }: { searchParams: SP })
         </div>
       </div>
       <Flash searchParams={sp} />
+      {LIVE_VIEWS.has(view.id) && <AutoRefresh />}
       {actorCan(actor, "jobs.accept") && <PushSetup banner />}
+      <div className="view-row">
       {groups.length > 1 && (
         <nav className="tabs" aria-label={t("Ansichten der Börse")}>
           {groups.map((g) => (
@@ -116,6 +127,7 @@ export default async function BoersePage({ searchParams }: { searchParams: SP })
           ))}
         </nav>
       )}
+      </div>
       {view.id === "markt" && <MarketView actor={actor} sp={sp} />}
       {view.id === "neu" && <MarketView actor={actor} sp={{ ...sp, newOnly: "1" }} />}
       {view.id === "anfragen" && <InvitationsView actor={actor} />}
@@ -136,45 +148,56 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
   const { t, f } = await getI18n();
   const filter = Object.fromEntries(FILTER_KEYS.map((k) => [k, sp[k] ?? ""]));
   const maxPriceCents = sp.maxPrice ? String(Math.round(Number(sp.maxPrice) * 100)) : "";
-  const rows = await searchBoard(actor, { ...filter, maxPrice: maxPriceCents, newOnly: sp.newOnly, nearMe: sp.nearMe });
+  const rows = await searchBoard(actor, { ...filter, maxPrice: maxPriceCents, newOnly: sp.newOnly, nearMe: sp.nearMe, sort: sp.sort });
   const active = FILTER_KEYS.some((k) => sp[k]);
+  const activeCount = FILTER_KEYS.filter((k) => sp[k]).length + (sp.sort && sp.sort !== "pickup" && sp.sort in SORT_LABEL ? 1 : 0);
   const stars = await ratingSummaries(rows.map((r) => r.requesterOrg.id));
-  // Karte: ein Punkt je Abholort, nur auf Wunsch geladen (?map=1)
+  // Karte: ein Punkt je Abholort, am Rechner immer daneben, am Handy auf Wunsch (?map=1)
   const showMap = sp.map === "1";
-  const mapQuery = new URLSearchParams({ view: "markt", ...Object.fromEntries(FILTER_KEYS.filter((k) => sp[k]).map((k) => [k, sp[k]!])), ...(showMap ? {} : { map: "1" }) }).toString();
+  const mapQuery = new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => sp[k]).map((k) => [k, sp[k]!])), ...(showMap ? {} : { map: "1" }) }).toString();
   const mapPoints: BoardMapPoint[] = [];
-  if (showMap) {
-    for (const r of rows) {
-      const place = getPlace(r.pickupPlaceId);
-      if (!place) continue;
-      let point = mapPoints.find((x) => x.id === place.id);
-      if (!point) mapPoints.push((point = { id: place.id, name: t(place.name), lat: place.lat, lng: place.lng, jobs: [] }));
-      point.jobs.push({
-        href: `/boerse/auftrag/${r.id}`,
-        label: `${t(placeName(r.pickupPlaceId))} → ${t(placeName(r.dropoffPlaceId))}`,
-        note: `${f.dateTime(r.pickupAt)} · ${r.priceCents ? f.money(r.priceCents) : t("Preis offen")}`,
-      });
-    }
+  for (const r of rows) {
+    const place = getPlace(r.pickupPlaceId);
+    if (!place) continue;
+    let point = mapPoints.find((x) => x.id === place.id);
+    if (!point) mapPoints.push((point = { id: place.id, name: t(place.name), lat: place.lat, lng: place.lng, jobs: [] }));
+    point.jobs.push({
+      href: `/boerse/auftrag/${r.id}`,
+      label: `${t(placeName(r.pickupPlaceId))} → ${t(placeName(r.dropoffPlaceId))}`,
+      note: `${f.dateTime(r.pickupAt)} · ${r.priceCents ? f.money(r.priceCents) : t("Preis offen")}`,
+    });
   }
+  const mapRides: BoardMapRide[] = rows.map((r) => ({ id: r.id, path: roadRoute(r.pickupPlaceId, r.dropoffPlaceId) }));
   // Fahrtarten als Schnellwahl: zeigt, dass die Börse nicht nur im Winter Flughafenfahrten hat
-  const kindHref = (kind?: string) => `/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(FILTER_KEYS.filter((k) => k !== "kind" && sp[k]).map((k) => [k, sp[k]!])), ...(kind ? { kind } : {}) }).toString()}`;
+  const kindHref = (kind?: string) => `/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => k !== "kind" && sp[k]).map((k) => [k, sp[k]!])), ...(kind ? { kind } : {}) }).toString()}`;
+  const savedHref = `/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => k !== "saved" && sp[k]).map((k) => [k, sp[k]!])), ...(sp.saved ? {} : { saved: "1" }) }).toString()}`;
   return (
     <>
       {(rows.length > 0 || active) && (
         <nav className="chips kinds" aria-label={t("Fahrtart")}>
           <Link href={kindHref()} aria-current={!sp.kind ? "page" : undefined}>{t("Alle Fahrten")}</Link>
           {Object.entries(RIDE_KIND_LABEL).map(([k, v]) => (
-            <Link key={k} href={kindHref(k)} aria-current={sp.kind === k ? "page" : undefined}>{t(v)}</Link>
+            <Link key={k} href={kindHref(k)} className={`k-${k}`} aria-current={sp.kind === k ? "page" : undefined}>{t(v)}</Link>
           ))}
+          <Link href={savedHref} aria-current={sp.saved ? "true" : undefined}>{t("Gemerkte")}</Link>
         </nav>
       )}
+      {/* Eingeklappt, damit die Aufträge oben stehen; geöffnet wird über „Filter und Sortierung“ neben der Überschrift */}
+      <input type="checkbox" id="board-tools" className="tools-check" aria-label={t("Filter und Sortierung")} />
+      <div className="board-tools">
       {(rows.length > 0 || active) && <form className="card filters" method="get" aria-label={t("Filter")}>
         {sp.kind && <input type="hidden" name="kind" value={sp.kind} />}
+        {sp.saved && <input type="hidden" name="saved" value="1" />}
         <input type="hidden" name="view" value="markt" />
         <label>{t("Von")}<PlaceSelect name="from" defaultValue={sp.from} emptyLabel={t("Alle Orte")} /></label>
         <label>{t("Nach")}<PlaceSelect name="to" defaultValue={sp.to} emptyLabel={t("Alle Orte")} /></label>
         <label>{t("Ab Datum")}<input type="date" name="dateFrom" defaultValue={sp.dateFrom} /></label>
-        <input type="checkbox" id="more-filters" className="more-check" defaultChecked={FILTER_KEYS.some((k) => !["from", "to", "dateFrom", "kind"].includes(k) && sp[k])} />
+        <label>{t("Sortieren")}
+          <select name="sort" defaultValue={sp.sort && sp.sort in SORT_LABEL ? sp.sort : "pickup"}>
+            {Object.entries(SORT_LABEL).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+          </select>
+        </label>
+        <input type="checkbox" id="more-filters" className="more-check" defaultChecked={FILTER_KEYS.some((k) => !["from", "to", "dateFrom", "kind", "saved"].includes(k) && sp[k])} />
         <label htmlFor="more-filters" className="more-toggle">{t("Mehr Filter")}</label>
         <div className="more">
         <label>{t("Umkreis um „Von“")}
@@ -219,25 +242,28 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
           {active && <Link href="/boerse?view=markt" className="btn secondary">{t("Zurücksetzen")}</Link>}
         </div>
       </form>}
+      </div>
       {(sp.from || sp.to) && actorCan(actor, "org.update") && (
         <form action={addJobAlertAction} className="save-search">
           <input type="hidden" name="from" value={sp.from ?? ""} />
           <input type="hidden" name="to" value={sp.to ?? ""} />
-          <input type="hidden" name="back" value={`/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(FILTER_KEYS.filter((k) => sp[k]).map((k) => [k, sp[k]!])) }).toString()}`} />
-          <button type="submit" className="link">{t("Bei neuen Aufträgen für diese Strecke benachrichtigen")}</button>
+          <input type="hidden" name="back" value={`/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => sp[k]).map((k) => [k, sp[k]!])) }).toString()}`} />
+          <SubmitButton className="link">{t("Bei neuen Aufträgen für diese Strecke benachrichtigen")}</SubmitButton>
         </form>
       )}
-      <section className="card">
-        {rows.length > 0 && (
-          <div className="head-row">
+      <section className={rows.length === 0 ? "board-list" : `board-list board-split${showMap ? " show-map" : ""}`}>
+        {(rows.length > 0 || active) && (
+          <div className="head-row list-head">
             <h2>{rows.length === 1 ? t("1 offener Auftrag") : t("{n} offene Aufträge", { n: rows.length })}{sp.newOnly ? " " + t("aus den letzten 24 Stunden") : ""}</h2>
-            <Link href={`/boerse?${mapQuery}`} className="btn secondary">{t(showMap ? "Karte ausblenden" : "Auf der Karte zeigen")}</Link>
+            <div className="inline">
+              <label htmlFor="board-tools" className="tools-toggle">{t("Filter und Sortierung")}{activeCount > 0 && <span className="count">{activeCount}</span>}</label>
+              <Link href={`/boerse?${mapQuery}`} className="btn secondary map-toggle">{t(showMap ? "Karte ausblenden" : "Karte")}</Link>
+            </div>
           </div>
         )}
-        {showMap && rows.length > 0 && <BoardMap points={mapPoints} label={t("Karte der offenen Aufträge")} />}
         {rows.length === 0 ? (
           active ? (
-            <Empty>{t("Keine offenen Aufträge für diese Filter.")}</Empty>
+            <Empty>{t(sp.saved ? "Keine gemerkten Aufträge offen. Mit „Merken“ legen Sie Aufträge hier ab, vergebene verschwinden von selbst." : "Keine offenen Aufträge für diese Filter.")}</Empty>
           ) : (
             <div className="empty-state">
               <h2>{t("Noch keine Aufträge in der Börse")}</h2>
@@ -249,30 +275,34 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
             </div>
           )
         ) : (
-          <div className="table-wrap">
-            <table className="responsive">
-              <thead>
-                <tr><th>{t("Abholung")}</th><th>{t("Strecke")}</th><th>{t("Fahrgäste")}</th><th>{t("Fahrzeug")}</th><th>{t("Auftraggeber")}</th><th className="num">{t("Preis")}</th><th>{t("Ihr Stand")}</th></tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const mine = r.quotes[0];
-                  return (
-                    <tr key={r.id}>
-                      <td className="nowrap">{f.dateTime(r.pickupAt)}{r.pickupWindowMinutes ? <span className="price-note">± {r.pickupWindowMinutes} min</span> : null}</td>
-                      <td><Route from={r.pickupPlaceId} to={r.dropoffPlaceId} href={`/boerse/auftrag/${r.id}`} /><span className="price-note">{r.kind !== "AIRPORT" ? `${t(RIDE_KIND_LABEL[r.kind])} · ` : ""}{t("ca. {n}", { n: f.minutes(r.estimatedMinutes) })}{r.flightNumber ? ` · ${t("Flug")} ${r.flightNumber}` : ""}</span></td>
-                      <td data-label={t("Fahrgäste")}><Load passengers={r.passengers} luggage={r.luggage} ski={r.skiEquipment} /></td>
-                      <td data-label={t("Fahrzeug")}>{r.vehicleCategory ? t(VEHICLE_LABEL[r.vehicleCategory]) : <span className="muted">{t("beliebig")}</span>}</td>
-                      <td data-label={t("Auftraggeber")} className="org-cell">{r.requesterOrg.name}<span className="price-note">{r.requesterOrg.city} · {t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</span><Stars rating={stars.get(r.requesterOrg.id)} /></td>
-                      <td className="num"><PriceCell mode={r.priceMode} cents={r.priceCents} share={r.handoffSharePercent} /></td>
-                      <td className="nowrap">{r.invitations[0]?.status === "PENDING" && <span className="badge warn">{t("Direktanfrage")}</span>}{mine ? <Badge status={mine.status}>{t("Ihr Angebot")} {f.money(mine.amountCents)}</Badge> : <Link href={`/boerse/auftrag/${r.id}`}>{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</Link>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="tickets">
+            {rows.map((r) => {
+              const mine = r.quotes[0];
+              const href = `/boerse/auftrag/${r.id}`;
+              return (
+                <Ticket
+                  key={r.id} rideId={r.id} kind={r.kind} at={r.pickupAt} window={r.pickupWindowMinutes} from={r.pickupPlaceId} to={r.dropoffPlaceId} href={href}
+                  tag={r.invitations[0]?.status === "PENDING" ? <span className="badge warn">{t("Direktanfrage")}</span> : null}
+                  facts={<>
+                    <Load passengers={r.passengers} luggage={r.luggage} ski={r.skiEquipment} />
+                    <span>{r.vehicleCategory ? t(VEHICLE_LABEL[r.vehicleCategory]) : t("Fahrzeug beliebig")}</span>
+                    <span>{t("ca. {n}", { n: f.minutes(r.estimatedMinutes) })}</span>
+                    {r.flightNumber && <span>{t("Flug")} {r.flightNumber}</span>}
+                  </>}
+                  note={<><span>{r.requesterOrg.name}, {r.requesterOrg.city} · {t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</span> <Stars rating={stars.get(r.requesterOrg.id)} /></>}
+                  side={<>
+                    <PriceCell mode={r.priceMode} cents={r.priceCents} share={r.handoffSharePercent} />
+                    <span className="tk-acts">
+                      {mine ? <Badge status={mine.status}>{t("Ihr Angebot")} {f.money(mine.amountCents)}</Badge> : <Link href={href} className={r.priceMode === "FIXED" ? "btn accent" : "btn secondary"}>{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</Link>}
+                      <SaveButton requestId={r.id} saved={r.savedBy.length > 0} />
+                    </span>
+                  </>}
+                />
+              );
+            })}
+          </ul>
         )}
+        {rows.length > 0 && <BoardMap points={mapPoints} rides={mapRides} label={t("Karte der offenen Aufträge")} />}
       </section>
     </>
   );
@@ -366,13 +396,13 @@ async function ReturnTripsView({ actor }: { actor: OrgActor }) {
                 <form action={setCapacityStatusAction}>
                   <input type="hidden" name="offerId" value={offer.id} />
                   <input type="hidden" name="status" value="CONFIRMED" />
-                  <button type="submit" className="secondary" title={t("Zeitplan geprüft, Fahrer eingeplant")}>{t("Als verbindlich bestätigen")}</button>
+                  <SubmitButton className="secondary" title={t("Zeitplan geprüft, Fahrer eingeplant")}>{t("Als verbindlich bestätigen")}</SubmitButton>
                 </form>
               )}
               <form action={setCapacityStatusAction}>
                 <input type="hidden" name="offerId" value={offer.id} />
                 <input type="hidden" name="status" value="WITHDRAWN" />
-                <button type="submit" className="link">{t("Zurückziehen")}</button>
+                <SubmitButton className="link">{t("Zurückziehen")}</SubmitButton>
               </form>
             </div>
           </div>
@@ -421,7 +451,7 @@ async function OwnRequestsView({ actor }: { actor: OrgActor }) {
                   <td><Route from={r.pickupPlaceId} to={r.dropoffPlaceId} href={`/boerse/auftrag/${r.id}`} /></td>
                   <td data-label={t("Fahrgäste")}><Load passengers={r.passengers} luggage={r.luggage} /></td>
                   <td className="num">{r.booking ? <span className="price-fixed">{f.money(r.booking.agreedPriceCents)}<span className="price-note">{t("bestätigt")}</span>{r.booking.handoffShareCents > 0 && <span className="price-note price-share">{t("Ihr Anteil {amount}", { amount: f.money(r.booking.handoffShareCents) })}</span>}</span> : <PriceCell mode={r.priceMode} cents={r.priceCents} share={r.handoffSharePercent} />}</td>
-                  <td><Badge status={r.status}>{t(TRANSFER_STATUS_LABEL[r.status])}</Badge></td>
+                  <td>{r.status === "OPEN" && r._count.quotes > 0 ? <Badge status="QUOTED">{t("Angebote erhalten")}</Badge> : <Badge status={r.status}>{t(TRANSFER_STATUS_LABEL[r.status])}</Badge>}</td>
                   <td>{r.booking ? r.booking.providerOrg.name : r.status === "OPEN" ? (r._count.quotes ? <Link href={`/boerse/auftrag/${r.id}`}>{t(r._count.quotes > 1 ? "{n} Angebote vergleichen" : "{n} Angebot vergleichen", { n: r._count.quotes })}</Link> : <span className="muted">{t("noch keine")}</span>) : "–"}</td>
                 </tr>
               ))}

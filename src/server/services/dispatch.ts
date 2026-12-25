@@ -2,7 +2,8 @@ import { notificationFailed, notifyDriverAssigned } from "../notifications";
 import type { MemberRole } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getPlace, haversineKm, nearestPlace, ROAD_FACTOR } from "@/lib/places";
+import { addDays, fromLocalInput, toLocalInput } from "@/lib/format";
+import { estimateMinutes, getPlace, haversineKm, nearestPlace, ROAD_FACTOR } from "@/lib/places";
 import { requirePermission, type Actor } from "../authz/context";
 import { ROLE_PERMISSIONS } from "../authz/permissions";
 import { invalid, notFound } from "../errors";
@@ -39,11 +40,108 @@ export async function listDispatchBookings(actor: Actor | null) {
     orderBy: { request: { pickupAt: "asc" } },
     take: 100,
     include: {
-      request: { select: { id: true, number: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, passengers: true, luggage: true, vehicleCategory: true } },
+      request: { select: { id: true, number: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, estimatedMinutes: true, passengers: true, luggage: true, vehicleCategory: true } },
       driver: { select: { id: true, name: true } },
       vehicle: { select: { id: true, label: true } },
     },
   });
+}
+
+type Planned = { id: string; driverId: string | null; vehicleId: string | null; request: { number: number; pickupPlaceId: string; dropoffPlaceId: string; pickupAt: Date; estimatedMinutes: number | null } };
+
+/**
+ * Fahrten, die sich mit demselben Fahrer oder Fahrzeug nicht ausgehen: Buchung → Nummern der anderen Fahrten.
+ * Zählt die geschätzte Fahrzeit und den Weg vom Ziel zur nächsten Abholung mit, aber keine Wartezeit.
+ */
+export function planConflicts(bookings: Planned[]) {
+  const out = new Map<string, number[]>();
+  const sorted = [...bookings].sort((a, b) => a.request.pickupAt.getTime() - b.request.pickupAt.getTime());
+  sorted.forEach((a, i) => {
+    const r = a.request;
+    for (const b of sorted.slice(i + 1)) {
+      const same = (a.driverId && a.driverId === b.driverId) || (a.vehicleId && a.vehicleId === b.vehicleId);
+      if (!same) continue;
+      const busy = (r.estimatedMinutes ?? 0) + estimateMinutes(r.dropoffPlaceId, b.request.pickupPlaceId);
+      if (b.request.pickupAt.getTime() > r.pickupAt.getTime() && b.request.pickupAt.getTime() >= r.pickupAt.getTime() + busy * 60_000) continue;
+      out.set(a.id, [...(out.get(a.id) ?? []), b.request.number]);
+      out.set(b.id, [...(out.get(b.id) ?? []), r.number]);
+    }
+  });
+  return out;
+}
+
+/** Ohne Schätzung und bei kurzen Fahrten: so lang ist der Balken im Tagesplan mindestens. */
+const MIN_BLOCK_MINUTES = 45;
+
+const minutesOfDay = (x: Date) => {
+  const [h, m] = toLocalInput(x).slice(11).split(":");
+  return Number(h) * 60 + Number(m);
+};
+
+/** Überlappende Fahrten nebeneinander legen: erste freie Spur je Fahrt. */
+export function layLanes<B extends { from: number; to: number }>(blocks: B[]) {
+  const ends: number[] = [];
+  const placed = [...blocks].sort((a, b) => a.from - b.from).map((b) => {
+    let lane = ends.findIndex((e) => e <= b.from);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = b.to;
+    return { ...b, lane };
+  });
+  return { placed, lanes: Math.max(1, ends.length) };
+}
+
+/**
+ * Tagesplan: Fahrten eines Tages (Wiener Zeit) je Fahrzeug, dazu die Fahrten ohne Fahrzeug und
+ * die Zahl der Fahrten je Tag der Woche. Ein ungültiges Datum zeigt den heutigen Tag.
+ */
+export async function dayPlan(actor: Actor | null, dayInput?: string) {
+  requirePermission(actor, "fleet.manage");
+  const today = toLocalInput(new Date()).slice(0, 10);
+  const wanted = fromLocalInput(`${dayInput ?? ""}T00:00`);
+  const start = wanted && toLocalInput(wanted).slice(0, 10) === dayInput ? wanted : fromLocalInput(`${today}T00:00`)!;
+  const day = toLocalInput(start).slice(0, 10);
+  const monday = addDays(start, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const [bookings, vehicles] = await Promise.all([
+    db.booking.findMany({
+      where: { providerOrgId: actor.org.id, status: { in: ["CONFIRMED", "IN_PROGRESS", "COMPLETED"] }, request: { pickupAt: { gte: monday, lt: addDays(monday, 7) } } },
+      orderBy: { request: { pickupAt: "asc" } },
+      include: {
+        request: { select: { id: true, number: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, estimatedMinutes: true, passengers: true } },
+        driver: { select: { name: true } },
+      },
+    }),
+    db.vehicle.findMany({ where: { organizationId: actor.org.id }, orderBy: { label: "asc" }, select: { id: true, label: true, active: true } }),
+  ]);
+  const dayOf = (x: Date) => toLocalInput(x).slice(0, 10);
+  const conflicts = planConflicts(bookings.filter((b) => b.status !== "COMPLETED"));
+  const rides = bookings.filter((b) => dayOf(b.request.pickupAt) === day).map((b) => {
+    const from = minutesOfDay(b.request.pickupAt);
+    return { ...b, from, to: from + Math.max(MIN_BLOCK_MINUTES, b.request.estimatedMinutes ?? 0), conflicts: conflicts.get(b.id) ?? [] };
+  });
+  const open = rides.filter((b) => !b.vehicleId);
+  const columns = [
+    ...(open.length ? [{ id: null, label: null, ...layLanes(open) }] : []),
+    ...vehicles
+      .map((v) => ({ ...v, rides: rides.filter((b) => b.vehicleId === v.id) }))
+      .filter((v) => v.active || v.rides.length > 0)
+      .map((v) => ({ id: v.id, label: v.label, ...layLanes(v.rides) })),
+  ];
+  return {
+    day,
+    start,
+    rides: rides.length,
+    columns,
+    // Stundenraster: 7 bis 19 Uhr, bei früheren oder späteren Fahrten weiter
+    fromHour: Math.min(7, ...rides.map((b) => Math.floor(b.from / 60))),
+    toHour: Math.max(19, ...rides.map((b) => Math.ceil(b.to / 60))),
+    week: Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(monday, i);
+      const key = dayOf(date);
+      return { date, key, today: key === today, count: bookings.filter((b) => dayOf(b.request.pickupAt) === key).length };
+    }),
+    previousWeek: dayOf(addDays(start, -7)),
+    nextWeek: dayOf(addDays(start, 7)),
+  };
 }
 
 const assignSchema = z.object({

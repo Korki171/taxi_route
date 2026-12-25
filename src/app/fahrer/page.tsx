@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Fragment } from "react";
@@ -128,7 +129,7 @@ export default async function DriverPage({ searchParams }: { searchParams: SP })
                 </details>
               </div>
             )}
-            <div><button type="submit" className="big accent">{t("Schicht starten")}</button></div>
+            <div><SubmitButton className="big accent">{t("Schicht starten")}</SubmitButton></div>
           </form>
         )}
       </section>
@@ -158,7 +159,7 @@ export default async function DriverPage({ searchParams }: { searchParams: SP })
                 <form action={advanceTripAction} className="trip-action">
                   <input type="hidden" name="bookingId" value={b.id} />
                   <input type="hidden" name="step" value={next.step} />
-                  <button type="submit" className="big secondary">{t(next.label)}</button>
+                  <SubmitButton className="big secondary">{t(next.label)}</SubmitButton>
                 </form>
               </details>
             );
@@ -181,7 +182,7 @@ export default async function DriverPage({ searchParams }: { searchParams: SP })
       )}
       {shift && (
         <form action={endShiftAction} className="shift-end">
-          <button type="submit" className="big secondary">{t("Schicht beenden")}</button>
+          <SubmitButton className="big secondary">{t("Schicht beenden")}</SubmitButton>
         </form>
       )}
     </AppShell>
@@ -259,7 +260,7 @@ async function CurrentTrip({ b, stepTimes }: { b: Trip; stepTimes: Partial<Recor
         <>
           <p className="now-label">{onBoard ? t("Ziel") : t("Abholung {time}", { time: f.time(r.pickupAt) })}{target.address ? ` · ${target.place}` : ""}</p>
           <p className="now-address">{target.address || target.place}</p>
-          <a href={navUrl(target.address, target.place)} target="_blank" rel="noreferrer" className="btn big dark">{t("Navigation öffnen")}</a>
+          <a href={navUrl(target.address, target.place)} target="_blank" rel="noreferrer" className="btn big">{t("Navigation öffnen")}</a>
           {!onBoard && r.flightNumber && (
             <a href={flightUrl(r.flightNumber)} target="_blank" rel="noreferrer" className="flight-link">
               {t("Flug {n}", { n: r.flightNumber })}{r.flightArrivalAt ? ` · ${t("Landung laut Plan {time}", { time: f.time(r.flightArrivalAt) })}` : ""} · <strong>{t("Live-Status prüfen")}</strong>
@@ -300,13 +301,13 @@ async function CurrentTrip({ b, stepTimes }: { b: Trip; stepTimes: Partial<Recor
       <form action={advanceTripAction} className="trip-action">
         <input type="hidden" name="bookingId" value={b.id} />
         <input type="hidden" name="step" value={next.step} />
-        <button type="submit" className="big accent">{t(next.label)}</button>
+        <SubmitButton className="big accent">{t(next.label)}</SubmitButton>
       </form>
       {stage === "AT_PICKUP" && (
         now >= noShowAllowedFrom(r.pickupAt, r.flightNumber) ? (
           <form action={reportNoShowAction} className="trip-action">
             <input type="hidden" name="bookingId" value={b.id} />
-            <button type="submit" className="big danger">{t("Fahrgast nicht erschienen")}</button>
+            <SubmitButton className="big danger" confirm={{ title: t("Fahrgast als nicht erschienen melden?"), text: t("Die Fahrt wird damit beendet. Das lässt sich nicht zurücknehmen."), yes: t("Nicht erschienen melden"), no: t("Abbrechen") }}>{t("Fahrgast nicht erschienen")}</SubmitButton>
           </form>
         ) : (
           <p className="muted flush trip-note">{t("Erscheint der Fahrgast nicht, können Sie das ab {time} melden.", { time: f.time(noShowAllowedFrom(r.pickupAt, r.flightNumber)) })}</p>

@@ -18,7 +18,7 @@ export async function LegalPage({ title, path, children }: { title: string; path
       <p className="draft">
         {t("Entwurf: Dieser Text ist eine Vorlage und muss vor dem Livebetrieb rechtlich geprüft und mit den Angaben in eckigen Klammern ergänzt werden.")}
       </p>
-      {locale === "en" && <p className="muted">{t("Dieser Text liegt derzeit nur auf Deutsch vor. Die deutsche Fassung ist maßgeblich.")}</p>}
+      {locale !== "de" && <p className="muted">{t("Dieser Text liegt derzeit nur auf Deutsch vor. Die deutsche Fassung ist maßgeblich.")}</p>}
       <div lang="de">{children}</div>
       <nav className="footer-links">
         <Link href="/">{t("Startseite")}</Link>

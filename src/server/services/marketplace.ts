@@ -3,6 +3,7 @@ import { Prisma as P } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { isCancelClosed, noShowAllowedFrom } from "@/lib/cancellation";
+import { addDays, toLocalInput } from "@/lib/format";
 import { MAX_HANDOFF_SHARE_PERCENT, splitHandoff } from "@/lib/handoff";
 import { estimateMinutes, getPlace, haversineKm, isPlaceId, PLACES, type Place } from "@/lib/places";
 import { actorCan, requirePermission, type Actor, type OrgActor } from "../authz/context";
@@ -19,6 +20,7 @@ import {
   notifyNewRequest,
   notifyQuoteSubmitted,
   notifyRequestCancelled,
+  notifyRequestUpdated,
 } from "../notifications";
 import { transferEvent } from "./transfer-events";
 import { VISIBLE_TO } from "./visibility";
@@ -66,8 +68,7 @@ export const transferRequestSchema = z
     ),
     quoteDeadline: optDate,
     bookingTerms: optText(1000),
-    cancellationTerms: optText(500),
-    /** Feste Stornoregel: beide Felder zusammen oder keines */
+    cancellationTerms: optText(1000),
     clientReference: optText(60),
     passengerName: optText(120),
     passengerPhone: optText(40),
@@ -172,9 +173,66 @@ async function markInvitationResponded(tx: Tx, requestId: string, providerOrgId:
 // Aufträge einstellen
 // ---------------------------------------------------------------------------
 
+/** Felder, die der Auftraggeber beim Einstellen und Bearbeiten setzt; leere Angaben werden zu null. */
+function requestFields(d: z.infer<typeof transferRequestSchema>) {
+  return {
+    kind: d.kind,
+    pickupPlaceId: d.pickupPlaceId,
+    dropoffPlaceId: d.dropoffPlaceId,
+    pickupAddress: d.pickupAddress ?? null,
+    dropoffAddress: d.dropoffAddress ?? null,
+    pickupAt: d.pickupAt,
+    pickupWindowMinutes: d.pickupWindowMinutes,
+    estimatedMinutes: estimateMinutes(d.pickupPlaceId, d.dropoffPlaceId),
+    passengers: d.passengers,
+    luggage: d.luggage,
+    skiEquipment: d.skiEquipment,
+    specialLuggage: d.specialLuggage ?? null,
+    vehicleCategory: d.vehicleCategory ?? null,
+    childSeats: d.childSeats,
+    requirements: d.requirements ?? null,
+    flightNumber: d.flightNumber ?? null,
+    flightArrivalAt: d.flightArrivalAt ?? null,
+    pickupNotes: d.pickupNotes ?? null,
+    priceMode: d.priceMode,
+    priceCents: d.priceCents ?? null,
+    handoffSharePercent: d.handoffSharePercent,
+    quoteDeadline: d.quoteDeadline ?? null,
+    bookingTerms: d.bookingTerms ?? null,
+    cancellationTerms: d.cancellationTerms ?? null,
+    clientReference: d.clientReference ?? null,
+  };
+}
+
+/** Höchstzahl Fahrten einer Serie */
+export const MAX_SERIES = 20;
+const seriesSchema = z.object({
+  repeat: z.preprocess((v) => (v === "" || v == null ? "ONCE" : v), z.enum(["ONCE", "DAILY", "WEEKDAYS", "WEEKLY"])),
+  repeatCount: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(2, "Eine Serie hat 2 bis 20 Fahrten.").max(MAX_SERIES, "Eine Serie hat 2 bis 20 Fahrten.").optional()),
+});
+
+/** Abstand jeder Fahrt zur ersten in Tagen. Montag bis Freitag überspringt nur Wochenenden, der erste Termin gilt immer. */
+export function seriesOffsets(first: Date, repeat: z.infer<typeof seriesSchema>["repeat"], count: number) {
+  if (repeat === "ONCE") return [0];
+  const days = [0];
+  for (let n = 1; days.length < count; n++) {
+    if (repeat === "WEEKLY" && n % 7 !== 0) continue;
+    if (repeat === "WEEKDAYS" && [0, 6].includes(new Date(`${toLocalInput(addDays(first, n)).slice(0, 10)}T00:00:00Z`).getUTCDay())) continue;
+    days.push(n);
+  }
+  return days;
+}
+
 export async function createTransferRequest(actor: Actor | null, input: unknown) {
+  return (await createTransferSeries(actor, input))[0];
+}
+
+/** Auftrag einstellen, auf Wunsch als Serie: jede Fahrt ist danach ein eigener Auftrag. Alle oder keine werden angelegt. */
+export async function createTransferSeries(actor: Actor | null, input: unknown) {
   requirePermission(actor, "transfers.request");
   const d = parse(transferRequestSchema, input);
+  const series = parse(seriesSchema, input);
+  if (series.repeat !== "ONCE" && !series.repeatCount) throw invalid("Eine Serie hat 2 bis 20 Fahrten.");
   if (d.pickupAt <= new Date()) throw invalid("Die Abholzeit liegt in der Vergangenheit.");
   const invitees = await checkInvitees(actor, d.invitedOrgIds);
   if (d.visibility === "INVITED" && invitees.length === 0) throw invalid("Bitte mindestens ein Unternehmen auswählen");
@@ -184,36 +242,15 @@ export async function createTransferRequest(actor: Actor | null, input: unknown)
     throw invalid("Sie haben noch keine Partner. Bitte unter „Unternehmen“ Partner hinzufügen.");
   }
 
-  const created = await db.$transaction(async (tx) => {
+  const create = async (tx: Tx, days: number) => {
     const req = await tx.transferRequest.create({
       data: {
         requesterOrgId: actor.org.id,
         createdById: actor.userId,
-        kind: d.kind,
-        pickupPlaceId: d.pickupPlaceId,
-        dropoffPlaceId: d.dropoffPlaceId,
-        pickupAddress: d.pickupAddress,
-        dropoffAddress: d.dropoffAddress,
-        pickupAt: d.pickupAt,
-        pickupWindowMinutes: d.pickupWindowMinutes,
-        estimatedMinutes: estimateMinutes(d.pickupPlaceId, d.dropoffPlaceId),
-        passengers: d.passengers,
-        luggage: d.luggage,
-        skiEquipment: d.skiEquipment,
-        specialLuggage: d.specialLuggage,
-        vehicleCategory: d.vehicleCategory,
-        childSeats: d.childSeats,
-        requirements: d.requirements,
-        flightNumber: d.flightNumber,
-        flightArrivalAt: d.flightArrivalAt,
-        pickupNotes: d.pickupNotes,
-        priceMode: d.priceMode,
-        priceCents: d.priceCents,
-        handoffSharePercent: d.handoffSharePercent,
-        quoteDeadline: d.quoteDeadline,
-        bookingTerms: d.bookingTerms,
-        cancellationTerms: d.cancellationTerms,
-        clientReference: d.clientReference,
+        ...requestFields(d),
+        pickupAt: addDays(d.pickupAt, days),
+        flightArrivalAt: d.flightArrivalAt ? addDays(d.flightArrivalAt, days) : null,
+        quoteDeadline: d.quoteDeadline ? addDays(d.quoteDeadline, days) : null,
         visibility: d.visibility,
         audience,
         escalateAfterMinutes: audience === "MARKET" ? null : (d.escalateAfterMinutes ?? null),
@@ -234,9 +271,98 @@ export async function createTransferRequest(actor: Actor | null, input: unknown)
       await transferEvent(tx, req.id, "request.invited", { userId: actor.userId, orgId: actor.org.id }, { orgIds: invitees, count: invitees.length });
     }
     return req;
-  });
-  await notifyNewRequest(created.id).catch(notificationFailed);
+  };
+  const offsets = seriesOffsets(d.pickupAt, series.repeat, series.repeatCount ?? 1);
+  const created = await db.$transaction(async (tx) => {
+    const all = [];
+    for (const days of offsets) all.push(await create(tx, days));
+    return all;
+  }, { timeout: 30_000 });
+  // Eine Mitteilung für die ganze Serie, nicht eine je Fahrt
+  await notifyNewRequest(created[0].id, [], created.length).catch(notificationFailed);
   return created;
+}
+
+/**
+ * Eigener Auftrag als Vorlage für einen neuen, auf Wunsch in Gegenrichtung. Zeiten, Fahrgast und Referenz
+ * gehören zur alten Fahrt und bleiben weg, ebenso der Flug und die Abholhinweise bei der Rückfahrt.
+ */
+export async function requestTemplate(actor: Actor | null, requestId: string, back = false) {
+  requirePermission(actor, "transfers.request");
+  const r = await db.transferRequest.findFirst({
+    where: { id: requestId, requesterOrgId: actor.org.id },
+    select: {
+      kind: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAddress: true, dropoffAddress: true, pickupWindowMinutes: true,
+      passengers: true, luggage: true, skiEquipment: true, specialLuggage: true, vehicleCategory: true, childSeats: true, requirements: true,
+      flightNumber: true, pickupNotes: true, priceMode: true, priceCents: true, handoffSharePercent: true, bookingTerms: true, cancellationTerms: true,
+    },
+  });
+  if (!r || !back) return r;
+  return { ...r, pickupPlaceId: r.dropoffPlaceId, dropoffPlaceId: r.pickupPlaceId, pickupAddress: r.dropoffAddress, dropoffAddress: r.pickupAddress, flightNumber: null, pickupNotes: null };
+}
+
+/** Sieht kein Anbieter vor der Vergabe oder ändert die Leistung nicht: abgegebene Angebote bleiben gültig. */
+const QUOTES_KEEP = new Set(["pickupAddress", "dropoffAddress", "pickupNotes", "quoteDeadline", "passenger"]);
+const CHANGED_BY_REQUESTER = "Der Auftrag wurde inzwischen geändert. Bitte prüfen Sie die Angaben noch einmal.";
+
+/**
+ * Offenen eigenen Auftrag bearbeiten. Ändert sich etwas, das Anbieter sehen, verfallen abgegebene Angebote:
+ * sie galten für die alten Angaben. Wer den Auftrag sieht, bleibt gleich (dafür gibt es eigene Funktionen).
+ */
+export async function updateTransferRequest(actor: Actor | null, requestId: string, input: Record<string, unknown>, revision?: number) {
+  requirePermission(actor, "transfers.request");
+  const d = parse(transferRequestSchema, { ...input, visibility: "MARKET", audience: "MARKET", invitedOrgIds: [] });
+  if (d.pickupAt <= new Date()) throw invalid("Die Abholzeit liegt in der Vergangenheit.");
+  const old = await db.transferRequest.findFirst({
+    where: { id: requestId, requesterOrgId: actor.org.id, status: "OPEN" },
+    include: { passengersContact: true },
+  });
+  if (!old) throw notFound("Auftrag nicht gefunden oder bereits vergeben.");
+  if (revision !== undefined && revision !== old.revision) throw conflict(CHANGED_BY_REQUESTER);
+
+  const next = requestFields(d);
+  // Auf Minuten genau: das Formular kennt keine Sekunden, reines Speichern darf keine Angebote verfallen lassen
+  const plain = (v: unknown) => (v instanceof Date ? Math.floor(v.getTime() / 60_000) : v);
+  const changed: string[] = (Object.keys(next) as (keyof typeof next)[]).filter((k) => plain(next[k]) !== plain(old[k]));
+  const contact = old.passengersContact[0];
+  if ((d.passengerName ?? null) !== (contact?.name ?? null) || (d.passengerName && (d.passengerPhone ?? null) !== (contact?.phone ?? null))) changed.push("passenger");
+  if (changed.length === 0) return { changed, droppedQuotes: 0 };
+  // Interne Referenz und berechnete Fahrzeit gehören nicht in den Verlauf, den auch das ausführende Unternehmen sieht
+  const shown = changed.filter((k) => k !== "clientReference" && k !== "estimatedMinutes");
+
+  const dropped = await db.$transaction(async (tx) => {
+    const res = await tx.transferRequest.updateMany({
+      where: { id: requestId, status: "OPEN", revision: old.revision },
+      data: { ...next, revision: { increment: 1 } },
+    });
+    if (res.count !== 1) throw conflict("Der Auftrag wurde soeben vergeben oder geändert.");
+    if (changed.includes("passenger")) {
+      await tx.passengerContact.deleteMany({ where: { requestId } });
+      if (d.passengerName) await tx.passengerContact.create({ data: { requestId, name: d.passengerName, phone: d.passengerPhone } });
+    }
+    let quotes: { id: string }[] = [];
+    if (shown.some((k) => !QUOTES_KEEP.has(k))) {
+      quotes = await tx.quote.findMany({ where: { requestId, status: "SUBMITTED" }, select: { id: true } });
+      await tx.quote.updateMany({ where: { id: { in: quotes.map((q) => q.id) } }, data: { status: "WITHDRAWN" } });
+    }
+    if (shown.length) await transferEvent(tx, requestId, "request.updated", { userId: actor.userId, orgId: actor.org.id }, { changed: shown, droppedQuotes: quotes.length });
+    return quotes.map((q) => q.id);
+  });
+  if (dropped.length) await notifyRequestUpdated(dropped).catch(notificationFailed);
+  return { changed: shown, droppedQuotes: dropped.length };
+}
+
+/** Börsenauftrag für das eigene Unternehmen merken oder die Merkung entfernen. */
+export async function setRequestSaved(actor: Actor | null, requestId: string, saved: boolean) {
+  requireMarketAccess(actor);
+  const key = { orgId: actor.org.id, requestId };
+  if (!saved) {
+    await db.savedRequest.deleteMany({ where: key });
+    return;
+  }
+  const visible = await db.transferRequest.count({ where: { AND: [{ id: requestId, status: "OPEN", requesterOrgId: { not: actor.org.id } }, VISIBLE_TO(actor.org.id)] } });
+  if (!visible) throw notFound("Auftrag nicht mehr verfügbar.");
+  await db.savedRequest.upsert({ where: { orgId_requestId: key }, create: key, update: {} });
 }
 
 /** Weitere Unternehmen gezielt um ein Angebot bitten (nur offene, eigene Aufträge). */
@@ -362,11 +488,23 @@ export const boardFilterSchema = z.object({
   priceMode: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["FIXED", "NEGOTIABLE"]).optional()),
   kind: z.preprocess((v) => (v === "" ? undefined : v), rideKind.optional()),
   newOnly: z.preprocess((v) => v === "1" || v === true, z.boolean()).optional(),
+  /** Nur gemerkte Aufträge */
+  saved: z.preprocess((v) => v === "1" || v === true, z.boolean()).optional(),
+  /** Unbekannte Werte aus der Adresszeile fallen auf die Abholzeit zurück */
+  sort: z.enum(["pickup", "newest", "price_desc", "price_asc"]).catch("pickup"),
 });
 export type BoardFilter = z.infer<typeof boardFilterSchema>;
 
 /** Umkreis um die eigenen Standorte für „In meiner Nähe“ */
 export const NEAR_ME_KM = 50;
+
+const BOARD_ORDER: Record<BoardFilter["sort"], Prisma.TransferRequestOrderByWithRelationInput[]> = {
+  pickup: [{ pickupAt: "asc" }],
+  newest: [{ createdAt: "desc" }],
+  // Aufträge ohne Richtpreis stehen immer am Ende
+  price_desc: [{ priceCents: { sort: "desc", nulls: "last" } }, { pickupAt: "asc" }],
+  price_asc: [{ priceCents: { sort: "asc", nulls: "last" } }, { pickupAt: "asc" }],
+};
 
 const PLACE_IDS_IN = (pred: (p: Place) => boolean) => PLACES.filter(pred).map((p) => p.id);
 
@@ -406,16 +544,19 @@ export async function searchBoard(actor: Actor | null, rawFilter: unknown = {}) 
   if (f.kind) and.push({ kind: f.kind });
   if (f.newOnly) and.push({ createdAt: { gte: new Date(now.getTime() - 24 * 3600_000) } });
 
+  if (f.saved) and.push({ savedBy: { some: { orgId: actor.org.id } } });
+
   const rows = await db.transferRequest.findMany({
     where: {
       AND: and,
       // Nur Aufträge aktiver Auftraggeber
       requesterOrg: { status: "ACTIVE" },
     },
-    orderBy: { pickupAt: "asc" },
+    orderBy: BOARD_ORDER[f.sort],
     take: 200,
     select: {
       ...marketSelect,
+      savedBy: { where: { orgId: actor.org.id }, select: { orgId: true } },
       quotes: { where: { providerOrgId: actor.org.id }, select: { id: true, status: true, amountCents: true } },
       invitations: { where: { providerOrgId: actor.org.id }, select: { status: true } },
     },
@@ -454,7 +595,7 @@ export async function getTransferRequest(actor: Actor | null, requestId: string)
   else throw notFound();
 
   const involved = role !== "market";
-  const [contacts, quotes, events, invitations] = await Promise.all([
+  const [contacts, quotes, events, invitations, saved] = await Promise.all([
     involved ? db.passengerContact.findMany({ where: { requestId } }) : Promise.resolve([]),
     db.quote.findMany({
       where: role === "requester" ? { requestId } : { requestId, providerOrgId: actor.org.id },
@@ -472,6 +613,7 @@ export async function getTransferRequest(actor: Actor | null, requestId: string)
       orderBy: { createdAt: "asc" },
       include: { providerOrg: { select: { id: true, name: true, city: true } } },
     }),
+    role === "market" ? db.savedRequest.count({ where: { requestId, orgId: actor.org.id } }) : 0,
   ]);
 
   // Das ausführende Unternehmen sieht nicht, wer sonst mit welchem Preis angeboten hat.
@@ -497,6 +639,7 @@ export async function getTransferRequest(actor: Actor | null, requestId: string)
     quotes,
     invitations,
     events: visibleEvents,
+    saved: saved > 0,
   };
 }
 
@@ -534,11 +677,12 @@ export function scopeSnapshot(r: {
  * das bedingte Statusupdate (nur OPEN → ASSIGNED, genau eine Zeile) und der
  * eindeutige Schlüssel auf Booking.requestId.
  */
-export async function takeFixedPriceRequest(actor: Actor | null, requestId: string, input: { vehicleId?: string } = {}) {
+export async function takeFixedPriceRequest(actor: Actor | null, requestId: string, input: { vehicleId?: string; /** Stand des Auftrags, den der Übernehmer gesehen hat */ revision?: number } = {}) {
   requireMarketAccess(actor);
   const req = await db.transferRequest.findFirst({ where: { id: requestId, ...VISIBLE_TO(actor.org.id) } });
   if (!req || req.status !== "OPEN") throw notFound("Auftrag nicht mehr verfügbar.");
   if (req.requesterOrgId === actor.org.id) throw forbidden("Eigene Aufträge können nicht übernommen werden.");
+  if (input.revision !== undefined && input.revision !== req.revision) throw conflict(CHANGED_BY_REQUESTER);
   if (req.priceMode !== "FIXED" || req.priceCents == null) throw invalid("Dieser Auftrag ist verhandelbar. Bitte ein Angebot abgeben.");
   if (req.pickupAt <= new Date()) throw invalid("Die Abholzeit ist bereits vorbei.");
   const vehicleId = await ownVehicleId(actor, input.vehicleId);
@@ -546,8 +690,11 @@ export async function takeFixedPriceRequest(actor: Actor | null, requestId: stri
   let booking;
   try {
     booking = await db.$transaction(async (tx) => {
-      const locked = await tx.transferRequest.updateMany({ where: { id: requestId, status: "OPEN" }, data: { status: "ASSIGNED" } });
-      if (locked.count !== 1) throw conflict("Dieser Auftrag wurde soeben von einem anderen Unternehmen übernommen.");
+      const locked = await tx.transferRequest.updateMany({ where: { id: requestId, status: "OPEN", revision: req.revision }, data: { status: "ASSIGNED" } });
+      if (locked.count !== 1) {
+        const open = await tx.transferRequest.count({ where: { id: requestId, status: "OPEN" } });
+        throw conflict(open ? CHANGED_BY_REQUESTER : "Dieser Auftrag wurde soeben von einem anderen Unternehmen übernommen.");
+      }
       const split = splitHandoff(req.priceCents!, req.handoffSharePercent);
       const booking = await tx.booking.create({
         data: {
@@ -594,16 +741,23 @@ export async function ownVehicleId(actor: OrgActor, vehicleId?: string) {
 // Angebote
 // ---------------------------------------------------------------------------
 
-export async function submitQuote(actor: Actor | null, requestId: string, input: unknown) {
+const QUOTE_DECIDED = "Dieses Angebot wurde soeben entschieden oder geändert.";
+
+export async function submitQuote(actor: Actor | null, requestId: string, input: unknown, revision?: number) {
   requirePermission(actor, "quotes.submit");
   const d = parse(quoteSchema, input);
   const now = new Date();
   const req = await db.transferRequest.findFirst({ where: { AND: [{ id: requestId }, OPEN_FOR_MARKET(now), VISIBLE_TO(actor.org.id)] } });
   if (!req) throw notFound("Auftrag nicht mehr verfügbar oder Angebotsfrist abgelaufen.");
   if (req.requesterOrgId === actor.org.id) throw forbidden("Auf eigene Aufträge kann kein Angebot abgegeben werden.");
+  if (revision !== undefined && revision !== req.revision) throw conflict(CHANGED_BY_REQUESTER);
   if (d.validUntil && d.validUntil <= now) throw invalid("Die Gültigkeit des Angebots liegt in der Vergangenheit.");
 
   const saved = await db.$transaction(async (tx) => {
+    // Sperre auf dem Auftrag: das Angebot gilt nur für den geprüften Stand, nicht für eine gleichzeitige Änderung oder Vergabe
+    const [row] = await tx.$queryRaw<{ status: string; revision: number }[]>`SELECT status::text AS status, revision FROM "TransferRequest" WHERE id = ${requestId} FOR UPDATE`;
+    if (row?.status !== "OPEN") throw conflict("Dieser Auftrag ist bereits vergeben.");
+    if (row.revision !== req.revision) throw conflict(CHANGED_BY_REQUESTER);
     const existing = await tx.quote.findUnique({ where: { requestId_providerOrgId: { requestId, providerOrgId: actor.org.id } } });
     if (existing && (existing.status === "ACCEPTED" || existing.status === "REJECTED")) {
       throw invalid("Ihr Angebot wurde bereits entschieden.");
@@ -630,7 +784,8 @@ export async function withdrawQuote(actor: Actor | null, quoteId: string) {
   const q = await db.quote.findFirst({ where: { id: quoteId, providerOrgId: actor.org.id, status: "SUBMITTED" } });
   if (!q) throw notFound();
   await db.$transaction(async (tx) => {
-    await tx.quote.update({ where: { id: q.id }, data: { status: "WITHDRAWN" } });
+    const res = await tx.quote.updateMany({ where: { id: q.id, status: "SUBMITTED" }, data: { status: "WITHDRAWN" } });
+    if (res.count !== 1) throw conflict(QUOTE_DECIDED);
     await transferEvent(tx, q.requestId, "quote.withdrawn", { userId: actor.userId, orgId: actor.org.id }, { quoteId });
   });
 }
@@ -642,13 +797,17 @@ export async function rejectQuote(actor: Actor | null, quoteId: string) {
   });
   if (!q) throw notFound();
   await db.$transaction(async (tx) => {
-    await tx.quote.update({ where: { id: q.id }, data: { status: "REJECTED" } });
+    const res = await tx.quote.updateMany({ where: { id: q.id, status: "SUBMITTED" }, data: { status: "REJECTED" } });
+    if (res.count !== 1) throw conflict(QUOTE_DECIDED);
     await transferEvent(tx, q.requestId, "quote.rejected", { userId: actor.userId, orgId: actor.org.id }, { quoteId });
   });
 }
 
-/** Auftraggeber nimmt ein Angebot an: daraus wird die verbindliche Buchung. */
-export async function acceptQuote(actor: Actor | null, quoteId: string) {
+/**
+ * Auftraggeber nimmt ein Angebot an: daraus wird die verbindliche Buchung.
+ * `seenAmountCents` ist der Preis, den er dabei gesehen hat; hat der Anbieter ihn geändert, kommt keine Buchung zustande.
+ */
+export async function acceptQuote(actor: Actor | null, quoteId: string, seenAmountCents?: number) {
   requirePermission(actor, "bookings.manage");
   const q = await db.quote.findFirst({
     where: { id: quoteId, request: { requesterOrgId: actor.org.id } },
@@ -656,6 +815,7 @@ export async function acceptQuote(actor: Actor | null, quoteId: string) {
   });
   if (!q) throw notFound();
   if (q.status !== "SUBMITTED") throw invalid("Dieses Angebot ist nicht mehr gültig.");
+  if (seenAmountCents !== undefined && seenAmountCents !== q.amountCents) throw conflict("Der Anbieter hat sein Angebot geändert. Bitte prüfen Sie den neuen Preis.");
   if (q.validUntil && q.validUntil <= new Date()) throw invalid("Dieses Angebot ist abgelaufen.");
   // Der Anbieter muss zum Zeitpunkt der Annahme noch berechtigt sein.
   const providerOk =
@@ -667,7 +827,7 @@ export async function acceptQuote(actor: Actor | null, quoteId: string) {
   let booking;
   try {
     booking = await db.$transaction(async (tx) => {
-      const locked = await tx.transferRequest.updateMany({ where: { id: req.id, status: "OPEN" }, data: { status: "ASSIGNED" } });
+      const locked = await tx.transferRequest.updateMany({ where: { id: req.id, status: "OPEN", revision: req.revision }, data: { status: "ASSIGNED" } });
       if (locked.count !== 1) throw conflict("Dieser Auftrag ist bereits vergeben.");
       const split = splitHandoff(q.amountCents, req.handoffSharePercent);
       const booking = await tx.booking.create({
@@ -685,7 +845,9 @@ export async function acceptQuote(actor: Actor | null, quoteId: string) {
           acceptedById: actor.userId,
         },
       });
-      await tx.quote.update({ where: { id: q.id }, data: { status: "ACCEPTED" } });
+      // updatedAt: das Angebot ist noch genau das oben geprüfte (nicht zurückgezogen, nicht geändert)
+      const taken = await tx.quote.updateMany({ where: { id: q.id, status: "SUBMITTED", updatedAt: q.updatedAt }, data: { status: "ACCEPTED" } });
+      if (taken.count !== 1) throw conflict(QUOTE_DECIDED);
       await tx.quote.updateMany({ where: { requestId: req.id, status: "SUBMITTED", id: { not: q.id } }, data: { status: "REJECTED" } });
       await transferEvent(tx, req.id, "quote.accepted", { userId: actor.userId, orgId: actor.org.id }, {
         quoteId: q.id,
@@ -911,7 +1073,7 @@ export async function listBookings(
     orderBy: { request: { pickupAt: "asc" } },
     take: 200,
     include: {
-      request: { select: { id: true, number: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, passengers: true, luggage: true } },
+      request: { select: { id: true, number: true, kind: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, passengers: true, luggage: true } },
       providerOrg: { select: { id: true, name: true } },
       requesterOrg: { select: { id: true, name: true } },
     },

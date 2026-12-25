@@ -21,14 +21,19 @@ import { referenceOf } from "./services/marketplace";
 
 type Org = { id: string; email: string; name: string; country: string };
 
-/** Eine Benachrichtigung an ein Unternehmen: E-Mail (falls gewünscht) und Mitteilung aufs Gerät. */
-type Note = { email: Email | null; push: { orgId: string; message: PushMessage } };
+/** Eine Benachrichtigung an ein Unternehmen: E-Mail (falls gewünscht), Mitteilung aufs Gerät und Glocke. */
+type Note = {
+  email: Email | null;
+  push: { orgId: string; message: PushMessage };
+  /** Eintrag für die Glocke in der App */
+  bell: { orgId: string; requestId: string; title: string; body: string; vars: Record<string, string | number> } | null;
+};
 
 const localeOf = (country: string): Locale => (["AT", "DE", "CH", "LI"].includes(country) ? "de" : "en");
 
-type Req = { id: string; number: number; pickupPlaceId: string; dropoffPlaceId: string; pickupAt: Date };
+type Req = { id: string; number: number; pickupPlaceId: string; dropoffPlaceId: string; pickupAt: Date; revision: number };
 
-type Opts = { vars?: Record<string, string | number>; /** Kurztext der Mitteilung; sonst die erste Zeile */ pushBody?: string; takeable?: boolean; email?: boolean };
+type Opts = { vars?: Record<string, string | number>; /** Kurztext der Mitteilung; sonst die erste Zeile */ pushBody?: string; takeable?: boolean; email?: boolean; bell?: boolean };
 
 function note(org: Org, req: Req, subject: string, lines: string[], opts: Opts = {}): Note {
   const locale = localeOf(org.country);
@@ -38,6 +43,7 @@ function note(org: Org, req: Req, subject: string, lines: string[], opts: Opts =
     route: `${t(placeName(req.pickupPlaceId))} → ${t(placeName(req.dropoffPlaceId))}`,
     pickup: fmtDateTime(req.pickupAt, locale),
     ...opts.vars,
+    ...(opts.vars?.status ? { status: t(String(opts.vars.status)) } : {}),
   };
   const path = `/boerse/auftrag/${req.id}`;
   return {
@@ -61,30 +67,33 @@ function note(org: Org, req: Req, subject: string, lines: string[], opts: Opts =
         url: path,
         tag: `${subject}:${req.id}`,
         ...(opts.takeable
-          ? { takeRequestId: req.id, actions: [{ action: "take" as const, title: t("Übernehmen") }, { action: "open" as const, title: t("Ansehen") }] }
+          ? { takeRequestId: req.id, takeRevision: req.revision, actions: [{ action: "take" as const, title: t("Übernehmen") }, { action: "open" as const, title: t("Ansehen") }] }
           : {}),
       },
     },
+    bell: opts.bell === false ? null : { orgId: org.id, requestId: req.id, title: subject, body: opts.pushBody ?? lines[0], vars: opts.vars ?? {} },
   };
 }
 
 async function deliver(notes: Note[]) {
+  await db.notification.createMany({ data: notes.flatMap((n) => (n.bell ? [n.bell] : [])) }).catch(notificationFailed);
   await Promise.all([sendAll(notes.flatMap((n) => (n.email ? [n.email] : []))), sendPushes(notes.map((n) => n.push))]);
 }
 
 const orgSelect = { id: true, email: true, name: true, country: true } as const;
+const SERIES_LINE = "Das ist die erste von {n} Fahrten einer Serie. Jede Fahrt ist ein eigener Auftrag.";
 
 /**
  * Neuer Auftrag: eingeladene Unternehmen erhalten eine Direktanfrage. Börsenaufträge gehen zusätzlich
  * an alle übrigen geprüften, aktiven Beförderungsunternehmen außer dem Auftraggeber.
  */
-export async function notifyNewRequest(requestId: string, skipOrgIds: string[] = []) {
+export async function notifyNewRequest(requestId: string, skipOrgIds: string[] = [], seriesCount = 1) {
   const req = await db.transferRequest.findUniqueOrThrow({
     where: { id: requestId },
     include: { requesterOrg: { select: orgSelect }, invitations: { select: { providerOrgId: true } } },
   });
   const invited = req.invitations.map((i) => i.providerOrgId);
-  if (req.visibility === "INVITED") return notifyInvited(requestId, invited);
+  if (req.visibility === "INVITED") return notifyInvited(requestId, invited, seriesCount);
   // Stufe 1: nur der eigene Betrieb, kein Versand. Stufe 2: nur die Partner des Auftraggebers.
   if (req.audience === "OWN") return;
   const partnerIds =
@@ -104,7 +113,7 @@ export async function notifyNewRequest(requestId: string, skipOrgIds: string[] =
       // Gesperrte Unternehmen erfahren nichts von den Aufträgen des Auftraggebers (Sperrliste).
       blockedBy: { none: { orgId: req.requesterOrgId } },
     },
-    select: { ...orgSelect, mailNewJobs: true },
+    select: { ...orgSelect, mailNewJobs: true, _count: { select: { jobAlerts: true } } },
   });
   const price = req.priceCents ? formatCents(req.priceCents) : "–";
   const takeable = req.priceMode === "FIXED" && req.priceCents != null;
@@ -115,19 +124,22 @@ export async function notifyNewRequest(requestId: string, skipOrgIds: string[] =
         req.priceMode === "FIXED" ? "Festpreis: {price}. Das erste Unternehmen, das übernimmt, erhält den Auftrag." : "Richtpreis: {price}. Angebote sind möglich.",
         ...(req.handoffSharePercent > 0 ? ["{requester} behält {share} % vom Fahrpreis als Abgabe-Anteil."] : []),
         "{pax} Personen, Auftraggeber: {requester}.",
+        ...(seriesCount > 1 ? [SERIES_LINE] : []),
       ], {
-        vars: { price, pax: req.passengers, requester: req.requesterOrg.name, share: req.handoffSharePercent },
+        vars: { price, pax: req.passengers, requester: req.requesterOrg.name, share: req.handoffSharePercent, n: seriesCount },
         pushBody: takeable ? "{pickup} · {pax} Personen · Festpreis {price}" : "{pickup} · {pax} Personen · Richtpreis {price}",
         takeable,
         email: p.mailNewJobs,
+        // In der Glocke nur für gespeicherte Strecken, sonst gehen Storno und Angebote zwischen allen neuen Aufträgen unter.
+        bell: p._count.jobAlerts > 0,
       }),
     ),
   );
-  if (invited.length) await notifyInvited(requestId, invited);
+  if (invited.length) await notifyInvited(requestId, invited, seriesCount);
 }
 
 /** Gezielte Angebotsanfrage: an die eingeladenen Unternehmen. */
-export async function notifyInvited(requestId: string, orgIds: string[]) {
+export async function notifyInvited(requestId: string, orgIds: string[], seriesCount = 1) {
   if (orgIds.length === 0) return;
   const req = await db.transferRequest.findUniqueOrThrow({ where: { id: requestId }, include: { requesterOrg: { select: orgSelect } } });
   const orgs = await db.organization.findMany({
@@ -143,8 +155,9 @@ export async function notifyInvited(requestId: string, orgIds: string[]) {
         req.priceMode === "FIXED" ? "Festpreis: {price}. Das erste Unternehmen, das übernimmt, erhält den Auftrag." : "Richtpreis: {price}. Angebote sind möglich.",
         ...(req.handoffSharePercent > 0 ? ["{requester} behält {share} % vom Fahrpreis als Abgabe-Anteil."] : []),
         "{pax} Personen. Sie können die Anfrage in Transferborsa annehmen oder ablehnen.",
+        ...(seriesCount > 1 ? [SERIES_LINE] : []),
       ], {
-        vars: { price, pax: req.passengers, requester: req.requesterOrg.name, share: req.handoffSharePercent },
+        vars: { price, pax: req.passengers, requester: req.requesterOrg.name, share: req.handoffSharePercent, n: seriesCount },
         pushBody: takeable ? "{pickup} · {pax} Personen · Festpreis {price}" : "{pickup} · {pax} Personen · Richtpreis {price}",
         takeable,
       }),
@@ -227,12 +240,14 @@ export async function notifyBookingStatus(bookingId: string, eventType: string, 
     note(other, b.request, subject, lines, {
       vars: {
         actor: actor.name,
-        status: STATUS_WORD[eventType] ? makeT(localeOf(other.country))(STATUS_WORD[eventType]) : "",
+        status: STATUS_WORD[eventType] ?? "",
         note: reason ?? "",
       },
     }),
   ]);
 }
+
+export const MESSAGE_TITLE = "Neue Nachricht zu {ref}";
 
 /** Neue Nachricht zum Auftrag: an die andere Seite. Der Text steht nur in der App. */
 export async function notifyNewMessage(messageId: string) {
@@ -242,7 +257,7 @@ export async function notifyNewMessage(messageId: string) {
   });
   const to = m.senderOrgId === m.threadOrgId ? await db.organization.findUniqueOrThrow({ where: { id: m.request.requesterOrgId }, select: orgSelect }) : m.threadOrg;
   await deliver([
-    note(to, m.request, "Neue Nachricht zu {ref}", ["{actor} hat Ihnen zum Auftrag {ref} ({route}, {pickup}) geschrieben. Die Nachricht lesen und antworten Sie in Transferborsa."], { vars: { actor: m.senderOrg.name } }),
+    note(to, m.request, MESSAGE_TITLE, ["{actor} hat Ihnen zum Auftrag {ref} ({route}, {pickup}) geschrieben. Die Nachricht lesen und antworten Sie in Transferborsa."], { vars: { actor: m.senderOrg.name, thread: m.threadOrgId } }),
   ]);
 }
 
@@ -256,6 +271,17 @@ export async function notifyBookingReturned(requestId: string, providerOrgId: st
       "Begründung: {note}",
     ], { vars: { actor: provider.name, note: reason } }),
   ]);
+}
+
+/** Geänderter Auftrag: an die Unternehmen, deren Angebot dadurch hinfällig ist. */
+export async function notifyRequestUpdated(quoteIds: string[]) {
+  const quotes = await db.quote.findMany({ where: { id: { in: quoteIds } }, include: { providerOrg: { select: orgSelect }, request: true } });
+  await deliver(
+    quotes.map((q) => note(q.providerOrg, q.request, "Auftrag {ref} geändert", [
+      "Der Auftraggeber hat {route} ({pickup}) geändert. Ihr Angebot gilt nicht mehr.",
+      "Bitte prüfen Sie die neuen Angaben und geben Sie bei Interesse ein neues Angebot ab.",
+    ])),
+  );
 }
 
 /** Zurückgezogener Auftrag: an Unternehmen, die ein Angebot abgegeben hatten. */

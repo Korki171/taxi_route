@@ -22,7 +22,7 @@ export default async function StatsPage({ searchParams }: { searchParams: SP }) 
 
   return (
     <AppShell actor={actor}>
-      <p className="back"><Link href="/dashboard">← {t("Übersicht")}</Link></p>
+      <p className="back"><Link href="/dashboard">← {t("Übersicht")}</Link> · <Link href="/abrechnung">{t("Abrechnung")}</Link></p>
       <div className="head-row">
         <h1>{t("Auswertung")}</h1>
         <p className="period">

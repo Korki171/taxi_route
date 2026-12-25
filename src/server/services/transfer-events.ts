@@ -17,6 +17,7 @@ export async function transferEvent(
 
 export const EVENT_LABEL: Record<string, string> = {
   "request.created": "Auftrag veröffentlicht",
+  "request.updated": "Auftrag geändert",
   "request.cancelled": "Auftrag zurückgezogen",
   "request.invited": "Unternehmen gezielt angefragt",
   "request.opened_to_market": "Für die ganze Börse freigegeben",

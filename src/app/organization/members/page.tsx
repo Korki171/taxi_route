@@ -1,4 +1,6 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { headers } from "next/headers";
+import { SectionTabs } from "@/components/SectionTabs";
 import { AppShell } from "@/components/AppShell";
 import { Flash, type SP } from "@/components/ui";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -32,6 +34,7 @@ export default async function MembersPage({ searchParams }: { searchParams: SP }
 
   return (
     <AppShell actor={actor}>
+      <SectionTabs actor={actor} area="org" current="/organization/members" />
       <h1>{t("Team")}</h1>
       <p className="sub">{t("Mitarbeiter haben eigene Zugänge mit Rollen innerhalb Ihrer Organisation.")}</p>
       <Flash searchParams={sp} />
@@ -46,23 +49,23 @@ export default async function MembersPage({ searchParams }: { searchParams: SP }
       <section className="card">
         <h2>{t("Mitglieder")}</h2>
         <div className="table-wrap">
-          <table>
+          <table className="responsive team">
             <thead><tr><th>{t("Name")}</th><th>{t("E-Mail")}</th><th>{t("Rolle")}</th><th></th></tr></thead>
             <tbody>
               {members.map((m) => {
                 const editable = manage && roles.includes(m.role) && m.user.id !== actor.userId;
                 return (
                   <tr key={m.id}>
-                    <td>{m.user.name}{m.user.id === actor.userId && <span className="muted">{" "}{t("(Sie)")}</span>}</td>
-                    <td>{m.user.email}</td>
+                    <td className="team-name">{m.user.name}{m.user.id === actor.userId && <span className="muted">{" "}{t("(Sie)")}</span>}</td>
+                    <td className="team-mail">{m.user.email}</td>
                     <td>
                       {editable ? (
                         <form action={changeRoleAction} className="inline">
                           <input type="hidden" name="membershipId" value={m.id} />
-                          <select name="role" defaultValue={m.role}>
+                          <select name="role" defaultValue={m.role} aria-label={t("Rolle von {name}", { name: m.user.name })}>
                             {roles.map((r) => <option key={r} value={r}>{t(ROLE_LABEL[r])}</option>)}
                           </select>
-                          <button type="submit" className="secondary">{t("Ändern")}</button>
+                          <SubmitButton className="secondary">{t("Ändern")}</SubmitButton>
                         </form>
                       ) : (
                         t(ROLE_LABEL[m.role])
@@ -72,7 +75,7 @@ export default async function MembersPage({ searchParams }: { searchParams: SP }
                       {editable && (
                         <form action={removeMemberAction}>
                           <input type="hidden" name="membershipId" value={m.id} />
-                          <button type="submit" className="danger">{t("Entfernen")}</button>
+                          <SubmitButton className="link" confirm={{ title: t("{name} aus dem Team entfernen?", { name: m.user.name }), text: t("Der Zugang zu Ihrem Unternehmen endet sofort."), yes: t("Entfernen"), no: t("Abbrechen") }}>{t("Entfernen")}</SubmitButton>
                         </form>
                       )}
                     </td>
@@ -96,7 +99,7 @@ export default async function MembersPage({ searchParams }: { searchParams: SP }
                   {roles.map((r) => <option key={r} value={r}>{t(ROLE_LABEL[r])} – {t(ROLE_HELP[r])}</option>)}
                 </select>
               </label>
-              <div><button type="submit">{t("Einladung erstellen")}</button></div>
+              <div><SubmitButton>{t("Einladung erstellen")}</SubmitButton></div>
             </form>
           </section>
           <section className="card">
@@ -104,17 +107,17 @@ export default async function MembersPage({ searchParams }: { searchParams: SP }
             {invitations.length === 0 ? (
               <p className="muted">{t("Keine offenen Einladungen.")}</p>
             ) : (
-              <table>
+              <table className="responsive">
                 <tbody>
                   {invitations.map((i) => (
                     <tr key={i.id}>
                       <td>{i.email}</td>
                       <td>{t(ROLE_LABEL[i.role])}</td>
-                      <td className="muted">bis {i.expiresAt.toLocaleDateString("de-AT")}</td>
+                      <td className="muted">{t("bis")} {f.date(i.expiresAt)}</td>
                       <td>
                         <form action={revokeInvitationAction}>
                           <input type="hidden" name="invitationId" value={i.id} />
-                          <button type="submit" className="link">{t("Widerrufen")}</button>
+                          <SubmitButton className="link">{t("Widerrufen")}</SubmitButton>
                         </form>
                       </td>
                     </tr>

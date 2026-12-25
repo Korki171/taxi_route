@@ -1,5 +1,7 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { EscalateSelect } from "@/components/EscalateSelect";
 import { PushSetup } from "@/components/PushSetup";
+import { SectionTabs } from "@/components/SectionTabs";
 import { AppShell } from "@/components/AppShell";
 import { OrgProfileFields } from "@/components/OrgProfileFields";
 import { Badge, Flash, type SP } from "@/components/ui";
@@ -38,6 +40,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
 
   return (
     <AppShell actor={actor}>
+      <SectionTabs actor={actor} area="org" current="/organization" />
       <h1>{t("Unternehmen")}</h1>
       <p className="sub">{t("Stammdaten, Beförderungsdaten und Verifizierung")}</p>
       <Flash searchParams={sp} />
@@ -82,7 +85,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
       <section className="card">
         <h2>{t("Geschäftsfunktionen und Prüfstatus")}</h2>
         <div className="table-wrap">
-          <table>
+          <table className="responsive">
             <thead><tr><th>{t("Funktion")}</th><th>{t("Status")}</th><th>{t("Hinweis")}</th><th></th></tr></thead>
             <tbody>
               {ALL_CAPS.map((cap) => {
@@ -98,7 +101,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                       {requestable && (
                         <form action={requestCapabilityAction}>
                           <input type="hidden" name="capability" value={cap} />
-                          <button type="submit" className="secondary">{t("Prüfung beantragen")}</button>
+                          <SubmitButton className="secondary">{t("Prüfung beantragen")}</SubmitButton>
                         </form>
                       )}
                     </td>
@@ -124,7 +127,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
           <form action={updateJobAlertsAction} className="stack">
             <label className="check"><input type="checkbox" name="mailNewJobs" defaultChecked={org.mailNewJobs} />{t("E-Mail bei neuen Aufträgen in der Börse")}</label>
             <p className="price-note">{t("Direktanfragen und Nachrichten erhalten Sie immer per E-Mail.")}</p>
-            <div><button type="submit">{t("Speichern")}</button></div>
+            <div><SubmitButton>{t("Speichern")}</SubmitButton></div>
           </form>
           <h3>{t("Gespeicherte Strecken")}</h3>
           <p className="muted flush">{t(jobAlerts.length ? "Neue Aufträge melden wir Ihnen nur für diese Strecken." : "Ohne gespeicherte Strecke melden wir Ihnen alle neuen Aufträge.")}</p>
@@ -135,7 +138,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                   <span>{a.fromPlaceId ? t(placeName(a.fromPlaceId)) : t("Egal")} <span className="muted">→</span> {a.toPlaceId ? t(placeName(a.toPlaceId)) : t("Egal")}</span>
                   <form action={removeJobAlertAction}>
                     <input type="hidden" name="id" value={a.id} />
-                    <button type="submit" className="link">{t("Entfernen")}</button>
+                    <SubmitButton className="link">{t("Entfernen")}</SubmitButton>
                   </form>
                 </li>
               ))}
@@ -145,7 +148,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
             <form action={addJobAlertAction} className="fields">
               <label>{t("Von")}<PlaceSelect name="from" emptyLabel={t("Egal")} /></label>
               <label>{t("Nach")}<PlaceSelect name="to" emptyLabel={t("Egal")} /></label>
-              <div className="field-end"><button type="submit" className="secondary">{t("Strecke speichern")}</button></div>
+              <div className="field-end"><SubmitButton className="secondary">{t("Strecke speichern")}</SubmitButton></div>
             </form>
           )}
         </section>
@@ -162,7 +165,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                   <span>{t(placeName(l.placeId))}</span>
                   <form action={removeLocationAction}>
                     <input type="hidden" name="id" value={l.id} />
-                    <button type="submit" className="link">{t("Entfernen")}</button>
+                    <SubmitButton className="link">{t("Entfernen")}</SubmitButton>
                   </form>
                 </li>
               ))}
@@ -171,7 +174,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
           {locations.length < MAX_LOCATIONS && (
             <form action={addLocationAction} className="actions-row">
               <PlaceSelect name="placeId" required emptyLabel={t("Ort wählen")} />
-              <button type="submit" className="secondary">{t("Standort hinzufügen")}</button>
+              <SubmitButton className="secondary">{t("Standort hinzufügen")}</SubmitButton>
             </form>
           )}
         </section>
@@ -183,7 +186,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
           <p className="muted">{t("Aufträge können Sie zuerst nur Ihren Partnern zeigen, bevor sie in die ganze Börse gehen.")} <Link href="/boerse/firmen">{t("Firmenverzeichnis")}</Link></p>
           <form action={updateEscalationDefaultAction} className="actions-row">
             <label>{t("Aufträge automatisch weitergeben nach")}<EscalateSelect name="escalateDefaultMinutes" value={org.escalateDefaultMinutes} /></label>
-            <button type="submit" className="secondary">{t("Speichern")}</button>
+            <SubmitButton className="secondary">{t("Speichern")}</SubmitButton>
           </form>
           <p className="price-note">{t("Gilt als Vorauswahl für neue Aufträge, die zuerst nur Ihr Betrieb oder Ihre Partner sehen. Am einzelnen Auftrag können Sie die Frist ändern.")}</p>
           {partners.length > 0 && (
@@ -194,11 +197,11 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                   <span className="actions-row">
                     <form action={removePartnerAction}>
                       <input type="hidden" name="partnerOrgId" value={p.id} />
-                      <button type="submit" className="secondary">{t("Entfernen")}</button>
+                      <SubmitButton className="secondary">{t("Entfernen")}</SubmitButton>
                     </form>
                     <form action={blockOrgAction}>
                       <input type="hidden" name="partnerOrgId" value={p.id} />
-                      <button type="submit" className="secondary">{t("Sperren")}</button>
+                      <SubmitButton className="secondary">{t("Sperren")}</SubmitButton>
                     </form>
                   </span>
                 </li>
@@ -211,8 +214,8 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                 <option value="" disabled>{t("Unternehmen wählen")}</option>
                 {candidates.map((c) => <option key={c.id} value={c.id}>{c.name}, {c.city}</option>)}
               </select>
-              <button type="submit">{t("Hinzufügen")}</button>
-              <button type="submit" formAction={blockOrgAction} className="secondary">{t("Sperren")}</button>
+              <SubmitButton>{t("Hinzufügen")}</SubmitButton>
+              <SubmitButton formAction={blockOrgAction} className="secondary">{t("Sperren")}</SubmitButton>
             </form>
           )}
           {blocked.length > 0 && (
@@ -225,7 +228,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                     <span>{b.name}, {b.city}</span>
                     <form action={unblockOrgAction}>
                       <input type="hidden" name="partnerOrgId" value={b.id} />
-                      <button type="submit" className="secondary">{t("Sperre aufheben")}</button>
+                      <SubmitButton className="secondary">{t("Sperre aufheben")}</SubmitButton>
                     </form>
                   </li>
                 ))}
@@ -239,7 +242,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
         <h2>{t("Unternehmensdaten")}</h2>
         <form action={updateProfileAction} className="stack">
           <OrgProfileFields org={org} disabled={!canEdit} />
-          {canEdit && <div><button type="submit">{t("Speichern")}</button></div>}
+          {canEdit && <div><SubmitButton>{t("Speichern")}</SubmitButton></div>}
         </form>
       </section>
 
@@ -268,7 +271,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                 <textarea name="declaredRegions" rows={3} defaultValue={tp?.declaredRegions.join("\n") ?? ""} />
               </label>
             </fieldset>
-            {canEdit && <div><button type="submit">{t("Speichern")}</button></div>}
+            {canEdit && <div><SubmitButton>{t("Speichern")}</SubmitButton></div>}
           </form>
         </section>
       )}

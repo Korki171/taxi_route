@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { VehicleCategory } from "@prisma/client";
-import { fmtDate, fmtMinutes, fmtTime } from "@/lib/format";
+import { fmtDate, fmtMinutes, fmtTime, localeTag } from "@/lib/format";
 import { makeT, type Locale } from "@/lib/i18n";
 import { BOOKING_STATUS_LABEL, VEHICLE_LABEL } from "@/lib/labels";
 import { formatCents } from "@/lib/money";
@@ -20,8 +20,9 @@ const W = 595.28;
 const H = 841.89;
 const M = 48;
 
+// shortcut: ğ, ş, č, ć … erscheinen im PDF ohne Häkchen; für echte Buchstaben eine Schrift mit @pdf-lib/fontkit einbetten.
 /** Zeichen, die die Standardschrift (WinAnsi) nicht kennt, durch lesbare Entsprechungen ersetzen. */
-const SUBSTITUTE: Record<string, string> = { "→": "->", " ": " ", " ": " ", "≈": "~", "±": "+/-" };
+const SUBSTITUTE: Record<string, string> = { "→": "->", " ": " ", " ": " ", "≈": "~", "±": "+/-", "ı": "i", "đ": "d", "Đ": "D" };
 
 class Writer {
   page!: PDFPage;
@@ -31,6 +32,10 @@ class Writer {
 
   constructor(private doc: PDFDocument, readonly regular: PDFFont, readonly bold: PDFFont) {}
 
+  private has(ch: string) {
+    try { this.regular.encodeText(ch); return true; } catch { return false; }
+  }
+
   safe(text: string) {
     let out = "";
     for (const ch of text) {
@@ -38,10 +43,11 @@ class Writer {
       if (sub !== undefined) { out += sub; continue; }
       let ok = this.known.get(ch);
       if (ok === undefined) {
-        try { this.regular.encodeText(ch); ok = true; } catch { ok = false; }
+        ok = this.has(ch);
         this.known.set(ch, ok);
       }
-      out += ok ? ch : "?";
+      const plain = ch.normalize("NFD")[0];
+      out += ok ? ch : plain !== ch && this.has(plain) ? plain : "?";
     }
     return out;
   }
@@ -93,7 +99,7 @@ export async function renderConfirmationPdf(data: BookingConfirmation, locale: L
   doc.setTitle(`${title} ${ref}`);
   doc.setAuthor("Transferborsa");
   doc.setCreator("Transferborsa");
-  doc.setLanguage(locale === "en" ? "en-GB" : "de-AT");
+  doc.setLanguage(localeTag(locale));
   const w = new Writer(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold));
   w.newPage();
 

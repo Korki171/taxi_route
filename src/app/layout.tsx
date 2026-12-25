@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/albert-sans";
-import "@fontsource-variable/imbue";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import { NativeApp } from "@/components/NativeApp";
 import { getI18n } from "@/server/i18n";

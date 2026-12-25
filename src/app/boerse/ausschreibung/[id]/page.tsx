@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -76,12 +77,12 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                   <label>{t("Ihr Festpreis je Fahrt in €")}<input name="price" inputMode="decimal" required defaultValue={myBid ? (myBid.pricePerTripCents / 100).toFixed(2).replace(".", ",") : ""} /></label>
                 </div>
                 <label>{t("Nachricht an den Auftraggeber")}{" "}<small>{t("optional")}</small><textarea name="message" rows={2} maxLength={500} defaultValue={myBid?.message ?? ""} /></label>
-                <div><button type="submit" className="accent">{myBid?.status === "SUBMITTED" ? t("Angebot aktualisieren") : t("Angebot abgeben")}</button></div>
+                <div><SubmitButton className="accent">{myBid?.status === "SUBMITTED" ? t("Angebot aktualisieren") : t("Angebot abgeben")}</SubmitButton></div>
               </form>
               {myBid?.status === "SUBMITTED" && (
                 <form action={withdrawTenderBidAction}>
                   <input type="hidden" name="tenderId" value={x.id} />
-                  <button type="submit" className="link">{t("Angebot zurückziehen")}</button>
+                  <SubmitButton className="link">{t("Angebot zurückziehen")}</SubmitButton>
                 </form>
               )}
               <p className="price-note">{t("Der Preis gilt für jede Fahrt im Zeitraum. Verbindlich wird er erst mit dem Zuschlag.")}</p>
@@ -109,7 +110,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
                           <form action={awardTenderAction}>
                             <input type="hidden" name="tenderId" value={x.id} />
                             <input type="hidden" name="bidId" value={b.id} />
-                            <button type="submit">{t("Zuschlag geben")}</button>
+                            <SubmitButton confirm={{ title: t("Zuschlag an {org} für {price} je Fahrt?", { org: b.providerOrg.name, price: f.money(b.pricePerTripCents) }), text: t("Die Ausschreibung wird damit beendet, die anderen Angebote werden abgelehnt."), yes: t("Zuschlag geben"), no: t("Abbrechen") }}>{t("Zuschlag geben")}</SubmitButton>
                           </form>
                         )}
                       </td>
@@ -130,7 +131,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
           {x.status === "OPEN" && (
             <form action={closeTenderAction}>
               <input type="hidden" name="tenderId" value={x.id} />
-              <button type="submit" className="danger">{t("Ausschreibung ohne Zuschlag beenden")}</button>
+              <SubmitButton className="danger" confirm={{ title: t("Ausschreibung ohne Zuschlag beenden?"), text: t("Alle Angebote werden abgelehnt. Das lässt sich nicht zurücknehmen."), yes: t("Ausschreibung beenden"), no: t("Abbrechen") }}>{t("Ausschreibung ohne Zuschlag beenden")}</SubmitButton>
             </form>
           )}
         </section>

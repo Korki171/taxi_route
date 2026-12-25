@@ -1,5 +1,7 @@
 "use client";
 
+import { localeTag } from "@/lib/format";
+import type { Locale } from "@/lib/i18n";
 import "leaflet/dist/leaflet.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type Leaflet from "leaflet";
@@ -25,7 +27,7 @@ export function stateKey(v: Pick<TrackView, "status" | "stage">) {
 }
 
 /** Karte und Fortschritt für den Live-Status-Link. Lädt den Stand alle 15 Sekunden neu. */
-export function TrackLive({ token, initial, text, locale }: { token: string; initial: TrackView; text: TrackText; locale: string }) {
+export function TrackLive({ token, initial, text, locale }: { token: string; initial: TrackView; text: TrackText; locale: Locale }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const L = useRef<typeof Leaflet | null>(null);
@@ -76,19 +78,19 @@ export function TrackLive({ token, initial, text, locale }: { token: string; ini
     g.clearLayers();
     const a: [number, number] = [v.pickup.lat, v.pickup.lng];
     const b: [number, number] = [v.dropoff.lat, v.dropoff.lng];
-    lf.polyline([a, b], { color: "#111", weight: 3, dashArray: "6 8", opacity: 0.7 }).addTo(g);
-    lf.circleMarker(a, { radius: 7, color: "#111", weight: 3, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(`${text.pickup}: ${v.pickup.name}`).addTo(g);
-    lf.circleMarker(b, { radius: 7, color: "#111", weight: 3, fillColor: "#111", fillOpacity: 1 }).bindTooltip(`${text.dropoff}: ${v.dropoff.name}`).addTo(g);
+    lf.polyline([a, b], { color: "#111111", weight: 3, dashArray: "6 8", opacity: 0.7 }).addTo(g);
+    lf.circleMarker(a, { radius: 7, color: "#111111", weight: 3, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(`${text.pickup}: ${v.pickup.name}`).addTo(g);
+    lf.circleMarker(b, { radius: 7, color: "#111111", weight: 3, fillColor: "#111111", fillOpacity: 1 }).bindTooltip(`${text.dropoff}: ${v.dropoff.name}`).addTo(g);
     const pts: [number, number][] = [a, b];
     if (v.position) {
       const p: [number, number] = [v.position.lat, v.position.lng];
-      lf.circleMarker(p, { radius: 11, color: "#111", weight: 3, fillColor: "#f5c518", fillOpacity: 1 }).bindTooltip(text.vehicle).addTo(g);
+      lf.circleMarker(p, { radius: 11, color: "#111111", weight: 3, fillColor: "#e3262b", fillOpacity: 1 }).bindTooltip(text.vehicle).addTo(g);
       pts.push(p);
     }
     m.fitBounds(lf.latLngBounds(pts), { padding: [36, 36], maxZoom: 13 });
   }, [ready, v, text]);
 
-  const time = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-AT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
+  const time = new Intl.DateTimeFormat(localeTag(locale), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
   return (
     <>
       <div className="track-state" role="status" aria-live="polite">

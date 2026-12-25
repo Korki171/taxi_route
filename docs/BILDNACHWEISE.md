@@ -1,8 +1,22 @@
 # Bildnachweise Startseite
 
-**Stand 2026-11-10 (Redesign „Weitergabe“):** Die Startseite nutzt vier frei verwendbare Fotos aus `public/landing/tirol/` (alle CC0, Quellen in `public/landing/tirol/credits.json`): `st-anton-gipfel.jpg` (Jonathan Bean, Unsplash), `arlberg-gipfel.jpg` (Erich Fend), `mayrhofen-abend.jpg` (Linas Bam, Unsplash) und `innsbruck-hofgasse.jpg` (Leonhard Lenz, Wikimedia Commons). Die Namensnennung steht trotz CC0 im Fuß in `src/components/landing/Landing.tsx`. Die älteren Fotos unten liegen weiter in `public/landing/` und sind aktuell nicht eingebaut; wird eines wieder verwendet, gehört die Namensnennung (CC BY-SA) in den Fuß.
+**Stand 2026-12-25:** Startseite, Preise und Anmeldung nutzen die Fotos in `public/landing/nacht/` und den Film in `public/landing/film/`. Die Fotos stammen von Unsplash (Unsplash-Lizenz: frei, auch kommerziell, Namensnennung nicht nötig). Die Namen stehen trotzdem im Fuß (`CREDITS` in `src/components/landing/SiteFooter.tsx`). Wird ein Foto getauscht, beides mitpflegen.
 
-Alle Bilder in `public/landing/` sind frei verwendbar (auch kommerziell). Lizenzen mit Namensnennung (CC BY-SA) werden im Fuß der Startseite genannt. Beim Austausch eines Bildes diese Liste und den Fuß in `src/components/landing/Landing.tsx` mitpflegen.
+| Datei | Motiv | Urheber | Quelle |
+|---|---|---|---|
+| nacht/cockpit.webp | Mercedes-Cockpit mit Navigationskarte | Dekler Ph | https://unsplash.com/photos/PH63jUkCU2M |
+| nacht/taxi-regen.webp | Taxi im Regen von hinten | Christian Lue | https://unsplash.com/photos/wPDCjEgsLJ0 |
+| nacht/taxischild.webp | Leuchtendes Taxischild (Anmeldung) | Christian Lue | https://unsplash.com/photos/szoEyPWupuE |
+| nacht/taxistand.webp | Zwei Taxis hintereinander | Lexi Anderson | https://unsplash.com/photos/G8wPrJyNqWQ |
+| nacht/dorf.webp | Verschneiter Ort bei Nacht | Daniel R. | https://unsplash.com/photos/2RilRUwg2jQ |
+
+Der Film auf der ersten Seite (`public/landing/film/nacht.mp4`, Standbild `nacht.webp`) ist „Timelapse of a drive through the city night from the perspective of the tire“ von Mixkit, gekürzt und verkleinert: https://mixkit.co/free-stock-video/timelapse-of-a-drive-through-the-city-night-from-the-50988/ (Mixkit Stock Video Free License: frei, auch kommerziell, Namensnennung nicht nötig).
+
+Offen vor dem Livegang: Die Unsplash-Lizenz deckt keine Markenrechte ab. Auf `cockpit.webp` ist der Mercedes-Stern zu sehen.
+
+## Ältere Bilder (derzeit nicht eingebaut)
+
+Alle Bilder in `public/landing/` sind frei verwendbar (auch kommerziell). Wird ein Bild mit Namensnennung (CC BY-SA) wieder eingebaut, gehört der Nachweis in den Fuß der Startseite.
 
 | Datei | Ort | Urheber | Lizenz | Quelle |
 |---|---|---|---|---|

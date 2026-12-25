@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { isPlaceId } from "@/lib/places";
 import { actorCan, requirePermission, type Actor, type OrgActor } from "../authz/context";
 import { forbidden, invalid, notFound } from "../errors";
-import { notificationFailed, notifyNewMessage } from "../notifications";
+import { MESSAGE_TITLE, notificationFailed, notifyNewMessage } from "../notifications";
 import { rateLimit } from "../rate-limit";
 import { parse } from "../validation";
 import { audit } from "./audit";
@@ -77,6 +77,48 @@ export async function listThreads(actor: Actor | null, requestId: string) {
     messages: messages.filter((m) => m.threadOrgId === id),
   }));
   return { role: a.role, canWrite: canWrite(actor), names, threads: threads.filter((t) => a.role === "counterpart" ? a.canStart || t.messages.length > 0 : true) };
+}
+
+/**
+ * Alle Gespräche des Unternehmens, je Auftrag und Gegenüber die letzte Nachricht; ungelesene, dann unbeantwortete zuerst.
+ * Enthält nur Aufträge, die das Unternehmen auch öffnen darf (wie getTransferRequest).
+ */
+export async function listConversations(actor: Actor | null) {
+  requirePermission(actor, "org.read");
+  if (actor.org.role === "DRIVER") throw notFound();
+  const orgId = actor.org.id;
+  // shortcut: Prisma liest dafür alle Nachrichten des Betriebs, ab einigen tausend auf DISTINCT ON in SQL umstellen
+  const last = await db.message.findMany({
+    where: {
+      OR: [
+        { request: { requesterOrgId: orgId } },
+        { threadOrgId: orgId, request: { booking: { providerOrgId: orgId } } },
+        ...(actorCan(actor, "jobs.accept") ? [{ threadOrgId: orgId, request: { status: "OPEN" as const, ...VISIBLE_TO(orgId) } }] : []),
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    distinct: ["requestId", "threadOrgId"],
+    take: 100,
+    select: {
+      requestId: true, threadOrgId: true, senderOrgId: true, body: true, createdAt: true,
+      threadOrg: { select: { name: true } },
+      request: { select: { requesterOrgId: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAt: true, requesterOrg: { select: { name: true } } } },
+    },
+  });
+  const news = await db.notification.findMany({
+    where: { orgId, title: MESSAGE_TITLE, requestId: { in: last.map((m) => m.requestId) }, NOT: { readBy: { has: actor.userId } } },
+    select: { requestId: true, vars: true },
+  });
+  const unread = new Set(news.map((n) => `${n.requestId}:${(n.vars as { thread?: string }).thread}`));
+  return last
+    .map(({ request: r, threadOrg, senderOrgId, ...m }) => ({
+      ...m,
+      withName: r.requesterOrgId === orgId ? threadOrg.name : r.requesterOrg.name,
+      pickupPlaceId: r.pickupPlaceId, dropoffPlaceId: r.dropoffPlaceId, pickupAt: r.pickupAt,
+      waiting: senderOrgId !== orgId,
+      unread: unread.has(`${m.requestId}:${m.threadOrgId}`),
+    }))
+    .sort((a, b) => Number(b.unread) - Number(a.unread) || Number(b.waiting) - Number(a.waiting));
 }
 
 // ---------------------------------------------------------------------------

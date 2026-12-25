@@ -12,11 +12,14 @@ export async function POST(req: Request) {
   // Nur Aufrufe von der eigenen Seite (Schutz vor fremden Formularen)
   const origin = req.headers.get("origin");
   if (origin && origin !== new URL(req.url).origin) return Response.json({ error: "forbidden" }, { status: 403 });
-  const body = (await req.json().catch(() => null)) as { requestId?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { requestId?: unknown; revision?: unknown } | null;
   const requestId = typeof body?.requestId === "string" ? body.requestId : "";
   const url = `/boerse/auftrag/${encodeURIComponent(requestId)}`;
   try {
-    await takeFixedPriceRequest(await getActor(), requestId);
+    await takeFixedPriceRequest(await getActor(), requestId, {
+      // Mitteilungen von vor der Einführung tragen keinen Stand; sie gelten nur für nie geänderte Aufträge
+      revision: typeof body?.revision === "number" ? body.revision : 0,
+    });
     return Response.json({ ok: true, title: t("Auftrag verbindlich übernommen."), body: t("Adressen und Fahrgastdaten finden Sie jetzt in der Buchung."), url });
   } catch (e) {
     if (e instanceof AppError) {
