@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -42,7 +43,7 @@ export default async function NewTenderPage({ searchParams }: { searchParams: SP
             <label>{t("Hinweise")}<textarea name="notes" rows={3} maxLength={1000} placeholder={t("z. B. Samstage mit vielen Fahrten, Skigepäck, Abrechnung monatlich")} /></label>
           </div>
         </details>
-        <div><button type="submit" className="accent">{t("Ausschreibung veröffentlichen")}</button></div>
+        <div><SubmitButton className="accent">{t("Ausschreibung veröffentlichen")}</SubmitButton></div>
       </form>
     </AppShell>
   );

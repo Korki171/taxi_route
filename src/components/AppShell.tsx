@@ -1,5 +1,8 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { Logo } from "@/components/Logo";
 import Link from "next/link";
+import { Suspense } from "react";
+import { NavProgress } from "./NavProgress";
 import { db } from "@/lib/db";
 import { ORG_TYPE_LABEL, ROLE_LABEL } from "@/lib/labels";
 import type { Actor } from "@/server/authz/context";
@@ -32,6 +35,7 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
 
   return (
     <>
+      <Suspense><NavProgress label={t("Seite wird geladen")} /></Suspense>
       <a href="#main" className="skip">{t("Zum Inhalt springen")}</a>
       <header className="shell">
         <div className="shell-bar">
@@ -56,19 +60,19 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
                       <option key={m.organization.id} value={m.organization.id}>{m.organization.name}</option>
                     ))}
                   </select>
-                  <button className="secondary" type="submit">{t("Wechseln")}</button>
+                  <SubmitButton className="secondary">{t("Wechseln")}</SubmitButton>
                 </form>
               )}
               <form action={setTwoFactorAction} className="acct-2fa">
                 <input type="hidden" name="back" value={path ?? (isDriver ? "/fahrer" : "/dashboard")} />
                 <input type="hidden" name="on" value={me?.twoFactorEmail ? "0" : "1"} />
                 <span>{me?.twoFactorEmail ? t("Anmeldung mit E-Mail-Code: an") : t("Anmeldung mit E-Mail-Code: aus")}</span>
-                <button type="submit" className="link">{me?.twoFactorEmail ? t("Ausschalten") : t("Einschalten")}</button>
+                <SubmitButton className="link">{me?.twoFactorEmail ? t("Ausschalten") : t("Einschalten")}</SubmitButton>
               </form>
               <div className="acct-row">
                 <LangSwitch path={path ?? "/dashboard"} />
                 <form action={logoutAction}>
-                  <button className="secondary" type="submit">{t("Abmelden")}</button>
+                  <SubmitButton className="secondary">{t("Abmelden")}</SubmitButton>
                 </form>
               </div>
             </div>

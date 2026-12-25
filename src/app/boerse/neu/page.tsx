@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { EscalateSelect } from "@/components/EscalateSelect";
 import { escalationDefault } from "@/server/services/partners";
 import type { RideKind } from "@prisma/client";
@@ -60,7 +61,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: S
             <ProviderPicker providers={providers} selected={preselected} />
         </OrderFields>
 
-        <div><button type="submit" className="accent">{t("Auftrag veröffentlichen")}</button></div>
+        <div><SubmitButton className="accent">{t("Auftrag veröffentlichen")}</SubmitButton></div>
       </form>
     </AppShell>
   );

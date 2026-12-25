@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -39,12 +40,12 @@ export default async function AdminRatingReportsPage({ searchParams }: { searchP
                 <form action={adminResolveRatingReportAction}>
                   <input type="hidden" name="reportId" value={rep.id} />
                   <input type="hidden" name="hide" value="1" />
-                  <button type="submit" className="danger">Kommentar und Antwort ausblenden</button>
+                  <SubmitButton className="danger">Kommentar und Antwort ausblenden</SubmitButton>
                 </form>
                 <form action={adminResolveRatingReportAction}>
                   <input type="hidden" name="reportId" value={rep.id} />
                   <input type="hidden" name="hide" value="0" />
-                  <button type="submit" className="secondary">Meldung ablehnen</button>
+                  <SubmitButton className="secondary">Meldung ablehnen</SubmitButton>
                 </form>
               </div>
             </section>

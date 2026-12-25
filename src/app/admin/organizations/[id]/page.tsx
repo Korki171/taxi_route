@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -85,7 +86,7 @@ export default async function AdminOrgPage({ params, searchParams }: { params: P
               ))}
             </select>
             <input name="note" placeholder="Begründung (wird protokolliert)" />
-            <div><button type="submit">Status setzen</button></div>
+            <div><SubmitButton>Status setzen</SubmitButton></div>
           </form>
         </section>
       </div>
@@ -132,7 +133,7 @@ export default async function AdminOrgPage({ params, searchParams }: { params: P
             <p className="muted">
               Abrechnung vorerst per Rechnung. Nach dem Gratis-Zeitraum gilt der gewählte Tarif; das Unternehmen sieht Tarif und Datum unter „Unternehmen“.
             </p>
-            <div><button type="submit">Tarif speichern</button></div>
+            <div><SubmitButton>Tarif speichern</SubmitButton></div>
           </form>
         </section>
       )}
@@ -160,7 +161,7 @@ export default async function AdminOrgPage({ params, searchParams }: { params: P
                         <option value="SUSPENDED">Sperren</option>
                       </select>
                       <input name="note" placeholder="Hinweis" />
-                      <button type="submit" className="secondary">Speichern</button>
+                      <SubmitButton className="secondary">Speichern</SubmitButton>
                     </form>
                   </td>
                 </tr>
@@ -194,7 +195,7 @@ export default async function AdminOrgPage({ params, searchParams }: { params: P
                         <option value="REJECTED">Ablehnen</option>
                       </select>
                       <input name="note" placeholder="Hinweis" />
-                      <button type="submit" className="secondary">Speichern</button>
+                      <SubmitButton className="secondary">Speichern</SubmitButton>
                     </form>
                   </td>
                 </tr>

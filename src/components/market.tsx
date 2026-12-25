@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { PLACES, REGION_LABEL, placeName } from "@/lib/places";
 import { VEHICLE_LABEL } from "@/lib/labels";
@@ -60,10 +61,10 @@ export async function SaveButton({ requestId, saved }: { requestId: string; save
     <form action={setRequestSavedAction}>
       <input type="hidden" name="requestId" value={requestId} />
       <input type="hidden" name="saved" value={saved ? "0" : "1"} />
-      <button type="submit" className="save-btn">
+      <SubmitButton className="save-btn">
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 1.75h9v12.5L8 10.75l-4.5 3.5z" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
         {t(saved ? "Gemerkt" : "Merken")}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

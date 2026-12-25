@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { DocumentType } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -49,7 +50,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: SP
                         {manage && d.status !== "APPROVED" && (
                           <form action={deleteDocumentAction}>
                             <input type="hidden" name="documentId" value={d.id} />
-                            <button type="submit" className="link">{t("Löschen")}</button>
+                            <SubmitButton className="link" confirm={{ title: t("{name} löschen?", { name: d.title }), text: t("Das Dokument wird endgültig gelöscht."), yes: t("Löschen"), no: t("Abbrechen") }}>{t("Löschen")}</SubmitButton>
                           </form>
                         )}
                       </td>
@@ -79,7 +80,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: SP
               <label>{t("Gültig bis")}{" "}<small>{t("optional")}</small><input name="validUntil" type="date" /></label>
             </div>
             <label>{t("Datei")}{" "}<small>{t("PDF, PNG oder JPEG, max. 5 MB")}</small><input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
-            <div><button type="submit">{t("Hochladen")}</button></div>
+            <div><SubmitButton>{t("Hochladen")}</SubmitButton></div>
           </form>
         </section>
       )}

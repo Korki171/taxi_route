@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -107,7 +108,7 @@ export default async function LiveFleetPage({ searchParams }: { searchParams: SP
                           <option value="">{t("– kein Fahrzeug –")}</option>
                           {activeVehicles.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
                         </select>
-                        <button type="submit" className="secondary">{t("Zuweisen")}</button>
+                        <SubmitButton className="secondary">{t("Zuweisen")}</SubmitButton>
                       </form>
                     </td>
                   </tr>

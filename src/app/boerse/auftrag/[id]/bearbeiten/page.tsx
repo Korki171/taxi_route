@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -46,7 +47,7 @@ export default async function EditRequestPage({ params, searchParams }: { params
           open
         />
         <div className="inline">
-          <button type="submit" className="accent">{t("Änderungen speichern")}</button>
+          <SubmitButton className="accent">{t("Änderungen speichern")}</SubmitButton>
           <Link href={`/boerse/auftrag/${id}`} className="btn secondary">{t("Abbrechen")}</Link>
         </div>
       </form>

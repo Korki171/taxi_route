@@ -276,6 +276,8 @@ a.lang { color: var(--muted); font-size: 14px; }
 .filters .more-check:focus-visible + .more-toggle { outline: 3px solid var(--focus); outline-offset: 2px; }
 .filters .more-toggle { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--text); font-size: 15px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .filters .checks { grid-column: 1 / -1; }
+/* Schalter „Filter und Sortierung“ in der Börse: nur am Handy (siehe Telefon) */
+.tools-check, .tools-toggle { display: none; }
 .empty-state { display: grid; gap: 12px; justify-items: start; padding: 8px 0; }
 .empty-state h2 { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--gap); }
@@ -334,10 +336,26 @@ button.link { border: 0; background: none; color: var(--muted); padding: 0 2px; 
 button.save-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 500; }
 button.save-btn:hover { color: var(--text); background: none; }
 button.link:hover { color: var(--text); background: none; }
+/* Knopf arbeitet: der Balken läuft unten durch, die Beschriftung bleibt lesbar */
+button[aria-busy="true"] { position: relative; overflow: hidden; cursor: progress; }
+button[aria-busy="true"]::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 40%; background: currentColor; animation: busy 1s linear infinite; }
+@keyframes busy { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.nav-progress { position: fixed; inset: 0 0 auto; height: 3px; z-index: 1100; overflow: hidden; }
+.nav-progress::after { content: ""; display: block; height: 100%; width: 40%; background: var(--accent); animation: busy 1s linear infinite; }
+/* Rückfrage vor verbindlichen und endgültigen Schritten */
+dialog.confirm { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 400 16px/1.5 var(--font); text-align: left; white-space: normal; }
+dialog.confirm::backdrop { background: rgba(0, 0, 0, 0.6); }
+.confirm-body { padding: 24px; }
+.confirm-body h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.3; }
+.confirm-body p { margin: 0; color: var(--muted); }
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+button.danger.solid { background: var(--bad); color: var(--surface); }
+button.danger.solid:hover { background: var(--bad); filter: brightness(1.1); }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 button.big, .btn.big { min-height: 56px; padding: 0 22px; font-size: 17px; font-weight: 600; width: 100%; }
 .inline { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.inline select, .inline input { width: auto; }
+.inline { max-width: 100%; }
+.inline select, .inline input { width: auto; max-width: 100%; }
 .actions-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .actions-row.spread { justify-content: space-between; }
 details > summary { cursor: pointer; }
@@ -618,6 +636,41 @@ ol.trip-steps li.current .dot { background: var(--accent); border-color: var(--t
 
   .trip { margin-left: calc(-1 * var(--margin)); margin-right: calc(-1 * var(--margin)); }
   .trip-time { font-size: 40px; }
+
+  /* Börse: der erste Auftrag soll ohne langes Scrollen zu sehen sein */
+  .board-head .sub { display: none; }
+  .board-head > .inline { margin-bottom: 8px; }
+  .board-head > .inline .btn { padding: 0 10px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--margin)); padding-right: var(--margin); }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips a { flex: none; min-height: 44px; }
+  .chips.kinds { flex-wrap: wrap; overflow: visible; margin-right: 0; padding-right: 0; }
+  .tools-check { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; pointer-events: none; }
+  .tools-toggle { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; margin-bottom: 12px; border: 1px solid var(--control); font-size: 16px; cursor: pointer; }
+  .tools-toggle::after { content: ""; width: 8px; height: 8px; margin-left: auto; border-right: 2px solid; border-bottom: 2px solid; transform: translateY(-2px) rotate(45deg); }
+  .tools-toggle .count { margin-left: 8px; min-width: 22px; padding: 0 6px; background: var(--accent); color: var(--accent-ink); font-size: 14px; text-align: center; }
+  .tools-check:focus-visible + .tools-toggle { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .tools-check:checked + .tools-toggle::after { transform: translateY(2px) rotate(225deg); }
+  .board-tools { display: none; }
+  .tools-check:checked ~ .board-tools { display: block; }
+  .list-head { flex-wrap: nowrap; align-items: center; }
+  .list-head h2 { margin: 0; }
+  .list-head .btn { flex: none; padding: 0 12px; font-size: 14px; }
+  table.board td[data-label], table.board td.row-act { grid-column: 1 / -1; }
+  table.board td[data-label]::before { content: none; }
+  table.board td.org-cell .price-note, table.board td.org-cell .stars { display: inline; margin: 0 0 0 6px; }
+  table.board td.row-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+  table.board td.row-act > a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--control); text-decoration: none; font-weight: 500; }
+  button.save-btn { min-height: 44px; font-size: 15px; }
+
+  /* Team: eine Person je Block */
+  table.team tr { grid-template-columns: minmax(0, 1fr); }
+  table.team .team-name { font-weight: 600; }
+  table.team .team-mail { color: var(--muted); overflow-wrap: anywhere; }
+  table.team td:empty { display: none; }
+  table.team form.inline { flex-wrap: nowrap; margin-top: 8px; }
+  table.team button.link { min-height: 44px; }
+  .confirm-actions button { flex: 1 1 auto; }
 }
 
 /* ---------- Gezielte Anfragen: Auswahl der Unternehmen ---------- */

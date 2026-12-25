@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { escalateDueRequests } from "@/server/services/partners";
 import { redirect } from "next/navigation";
@@ -95,7 +96,7 @@ export default async function BoersePage({ searchParams }: { searchParams: SP })
 
   return (
     <AppShell actor={actor}>
-      <div className="head-row">
+      <div className="head-row board-head">
         <div>
           <h1>{t("Auftragsbörse")}</h1>
           <p className="sub">{t("Transferaufträge, Angebote und freie Kapazitäten zwischen geprüften Unternehmen")}</p>
@@ -146,6 +147,7 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
   const maxPriceCents = sp.maxPrice ? String(Math.round(Number(sp.maxPrice) * 100)) : "";
   const rows = await searchBoard(actor, { ...filter, maxPrice: maxPriceCents, newOnly: sp.newOnly, nearMe: sp.nearMe, sort: sp.sort });
   const active = FILTER_KEYS.some((k) => sp[k]);
+  const activeCount = FILTER_KEYS.filter((k) => sp[k]).length + (sp.sort && sp.sort !== "pickup" && sp.sort in SORT_LABEL ? 1 : 0);
   const stars = await ratingSummaries(rows.map((r) => r.requesterOrg.id));
   // Karte: ein Punkt je Abholort, nur auf Wunsch geladen (?map=1)
   const showMap = sp.map === "1";
@@ -169,6 +171,14 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
   const savedHref = `/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => k !== "saved" && sp[k]).map((k) => [k, sp[k]!])), ...(sp.saved ? {} : { saved: "1" }) }).toString()}`;
   return (
     <>
+      {/* Am Handy eingeklappt, damit die Aufträge oben stehen; am Desktop immer offen */}
+      {(rows.length > 0 || active) && (
+        <>
+          <input type="checkbox" id="board-tools" className="tools-check" />
+          <label htmlFor="board-tools" className="tools-toggle">{t("Filter und Sortierung")}{activeCount > 0 && <span className="count">{activeCount}</span>}</label>
+        </>
+      )}
+      <div className="board-tools">
       {(rows.length > 0 || active) && (
         <nav className="chips kinds" aria-label={t("Fahrtart")}>
           <Link href={kindHref()} aria-current={!sp.kind ? "page" : undefined}>{t("Alle Fahrten")}</Link>
@@ -235,17 +245,18 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
           {active && <Link href="/boerse?view=markt" className="btn secondary">{t("Zurücksetzen")}</Link>}
         </div>
       </form>}
+      </div>
       {(sp.from || sp.to) && actorCan(actor, "org.update") && (
         <form action={addJobAlertAction} className="save-search">
           <input type="hidden" name="from" value={sp.from ?? ""} />
           <input type="hidden" name="to" value={sp.to ?? ""} />
           <input type="hidden" name="back" value={`/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => sp[k]).map((k) => [k, sp[k]!])) }).toString()}`} />
-          <button type="submit" className="link">{t("Bei neuen Aufträgen für diese Strecke benachrichtigen")}</button>
+          <SubmitButton className="link">{t("Bei neuen Aufträgen für diese Strecke benachrichtigen")}</SubmitButton>
         </form>
       )}
       <section className="card">
         {rows.length > 0 && (
-          <div className="head-row">
+          <div className="head-row list-head">
             <h2>{rows.length === 1 ? t("1 offener Auftrag") : t("{n} offene Aufträge", { n: rows.length })}{sp.newOnly ? " " + t("aus den letzten 24 Stunden") : ""}</h2>
             <Link href={`/boerse?${mapQuery}`} className="btn secondary">{t(showMap ? "Karte ausblenden" : "Auf der Karte zeigen")}</Link>
           </div>
@@ -266,7 +277,7 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
           )
         ) : (
           <div className="table-wrap">
-            <table className="responsive">
+            <table className="responsive board">
               <thead>
                 <tr><th>{t("Abholung")}</th><th>{t("Strecke")}</th><th>{t("Fahrgäste")}</th><th>{t("Fahrzeug")}</th><th>{t("Auftraggeber")}</th><th className="num">{t("Preis")}</th><th>{t("Ihr Stand")}</th></tr>
               </thead>
@@ -281,7 +292,7 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
                       <td data-label={t("Fahrzeug")}>{r.vehicleCategory ? t(VEHICLE_LABEL[r.vehicleCategory]) : <span className="muted">{t("beliebig")}</span>}</td>
                       <td data-label={t("Auftraggeber")} className="org-cell">{r.requesterOrg.name}<span className="price-note">{r.requesterOrg.city} · {t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</span><Stars rating={stars.get(r.requesterOrg.id)} /></td>
                       <td className="num"><PriceCell mode={r.priceMode} cents={r.priceCents} share={r.handoffSharePercent} /></td>
-                      <td>{r.invitations[0]?.status === "PENDING" && <div><span className="badge warn">{t("Direktanfrage")}</span></div>}{mine ? <Badge status={mine.status}>{t("Ihr Angebot")} {f.money(mine.amountCents)}</Badge> : <Link href={`/boerse/auftrag/${r.id}`}>{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</Link>}<SaveButton requestId={r.id} saved={r.savedBy.length > 0} /></td>
+                      <td className="row-act">{r.invitations[0]?.status === "PENDING" && <div><span className="badge warn">{t("Direktanfrage")}</span></div>}{mine ? <Badge status={mine.status}>{t("Ihr Angebot")} {f.money(mine.amountCents)}</Badge> : <Link href={`/boerse/auftrag/${r.id}`}>{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</Link>}<SaveButton requestId={r.id} saved={r.savedBy.length > 0} /></td>
                     </tr>
                   );
                 })}
@@ -382,13 +393,13 @@ async function ReturnTripsView({ actor }: { actor: OrgActor }) {
                 <form action={setCapacityStatusAction}>
                   <input type="hidden" name="offerId" value={offer.id} />
                   <input type="hidden" name="status" value="CONFIRMED" />
-                  <button type="submit" className="secondary" title={t("Zeitplan geprüft, Fahrer eingeplant")}>{t("Als verbindlich bestätigen")}</button>
+                  <SubmitButton className="secondary" title={t("Zeitplan geprüft, Fahrer eingeplant")}>{t("Als verbindlich bestätigen")}</SubmitButton>
                 </form>
               )}
               <form action={setCapacityStatusAction}>
                 <input type="hidden" name="offerId" value={offer.id} />
                 <input type="hidden" name="status" value="WITHDRAWN" />
-                <button type="submit" className="link">{t("Zurückziehen")}</button>
+                <SubmitButton className="link">{t("Zurückziehen")}</SubmitButton>
               </form>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { ShareLink } from "@/components/ShareLink";
 import { EscalateSelect } from "@/components/EscalateSelect";
 import Link from "next/link";
@@ -88,6 +89,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   const myQuote = role === "market" ? quotes[0] : undefined;
   const openQuotes = quotes.filter((q) => q.status === "SUBMITTED");
   const vehicles = role === "market" && actorCan(actor, "fleet.manage") ? (await listVehicles(actor)).filter((v) => v.active) : [];
+  const tripLine = t("{route}, Abholung {pickup}.", { route: `${t(placeName(r.pickupPlaceId))} → ${t(placeName(r.dropoffPlaceId))}`, pickup: f.dateTime(r.pickupAt) });
   const stage = stageIndex(r.status, role === "requester" ? openQuotes.length > 0 : !!myQuote);
   const orgName = (orgId: string | null) =>
     orgId === actor.org.id ? t("Ihr Unternehmen")
@@ -153,7 +155,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           <form action={declineInvitationAction} className="inline decline">
             <input type="hidden" name="requestId" value={r.id} />
             <input name="note" maxLength={300} placeholder={t("Grund, optional (z. B. kein Fahrzeug frei)")} aria-label={t("Grund der Ablehnung")} />
-            <button type="submit" className="secondary">{t("Anfrage ablehnen")}</button>
+            <SubmitButton className="secondary">{t("Anfrage ablehnen")}</SubmitButton>
           </form>
         </section>
       )}
@@ -262,7 +264,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                     {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label} · {t(VEHICLE_LABEL[v.category])} · {t("{n} Plätze", { n: v.seats })}</option>)}
                   </select>
                 )}
-                <button type="submit" className="accent">{t("Für {price} verbindlich übernehmen", { price: f.money(r.priceCents) })}</button>
+                <SubmitButton className="accent" confirm={{ title: t("Fahrt für {price} verbindlich übernehmen?", { price: f.money(r.priceCents) }), text: `${tripLine} ${r.cancellationTerms ? t("Stornobedingungen: {terms}", { terms: r.cancellationTerms }) : t("Es sind keine Stornobedingungen vereinbart.")}`, yes: t("Verbindlich übernehmen"), no: t("Abbrechen") }}>{t("Für {price} verbindlich übernehmen", { price: f.money(r.priceCents) })}</SubmitButton>
               </form>
             </>
           )}
@@ -285,7 +287,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   </div>
                   <label>{t("Nachricht an den Auftraggeber")}<textarea name="message" rows={2} maxLength={500} defaultValue={myQuote?.message ?? ""} /></label>
                   <div className="inline">
-                    <button type="submit" className="accent">{myQuote?.status === "SUBMITTED" ? t("Angebot aktualisieren") : t("Angebot abgeben")}</button>
+                    <SubmitButton className="accent">{myQuote?.status === "SUBMITTED" ? t("Angebot aktualisieren") : t("Angebot abgeben")}</SubmitButton>
                   </div>
                 </form>
               )}
@@ -293,7 +295,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <form action={withdrawQuoteAction} className="gap-top">
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="quoteId" value={myQuote.id} />
-                  <button type="submit" className="link">{t("Angebot zurückziehen")}</button>
+                  <SubmitButton className="link">{t("Angebot zurückziehen")}</SubmitButton>
                 </form>
               )}
               <p className="price-note">{t("Ein Angebot ist erst verbindlich, wenn der Auftraggeber es annimmt.")}</p>
@@ -324,12 +326,12 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                               <input type="hidden" name="requestId" value={r.id} />
                               <input type="hidden" name="quoteId" value={q.id} />
                               <input type="hidden" name="amountCents" value={q.amountCents} />
-                              <button type="submit">{t("Annehmen")}</button>
+                              <SubmitButton confirm={{ title: t("Angebot von {org} für {price} annehmen?", { org: q.providerOrg.name, price: f.money(q.amountCents) }), text: `${tripLine} ${t("Die Buchung ist dann verbindlich, alle anderen Angebote werden abgelehnt.")}`, yes: t("Verbindlich annehmen"), no: t("Abbrechen") }}>{t("Annehmen")}</SubmitButton>
                             </form>
                             <form action={rejectQuoteAction}>
                               <input type="hidden" name="requestId" value={r.id} />
                               <input type="hidden" name="quoteId" value={q.id} />
-                              <button type="submit" className="link">{t("Ablehnen")}</button>
+                              <SubmitButton className="link">{t("Ablehnen")}</SubmitButton>
                             </form>
                           </div>
                         )}
@@ -369,7 +371,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           {r.visibility === "INVITED" && r.status === "OPEN" && (
             <form action={openToMarketAction} className="gap-top">
               <input type="hidden" name="requestId" value={r.id} />
-              <button type="submit" className="secondary">{t("Für die ganze Börse freigeben")}</button>
+              <SubmitButton className="secondary">{t("Für die ganze Börse freigeben")}</SubmitButton>
             </form>
           )}
           {canInvite && moreProviders.length > 0 && (
@@ -378,7 +380,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               <form action={inviteProvidersAction} className="stack gap-top">
                 <input type="hidden" name="requestId" value={r.id} />
                 <ProviderPicker providers={moreProviders} />
-                <div><button type="submit">{t("Ausgewählte anfragen")}</button></div>
+                <div><SubmitButton>{t("Ausgewählte anfragen")}</SubmitButton></div>
               </form>
             </details>
           )}
@@ -426,7 +428,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <input type="hidden" name="requestId" value={r.id} />
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="to" value="start" />
-                <button type="submit">{t("Fahrt beginnen")}</button>
+                <SubmitButton>{t("Fahrt beginnen")}</SubmitButton>
               </form>
             )}
             {role === "provider" && noShowOpen && (
@@ -434,7 +436,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <input type="hidden" name="requestId" value={r.id} />
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="to" value="no_show" />
-                <button type="submit" className="danger">{t("Fahrgast nicht erschienen")}</button>
+                <SubmitButton className="danger" confirm={{ title: t("Fahrgast als nicht erschienen melden?"), text: t("Die Fahrt wird damit beendet. Das lässt sich nicht zurücknehmen."), yes: t("Nicht erschienen melden"), no: t("Abbrechen") }}>{t("Fahrgast nicht erschienen")}</SubmitButton>
               </form>
             )}
             {role === "provider" && (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") && (
@@ -443,7 +445,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <input type="hidden" name="bookingId" value={booking.id} />
                 <input type="hidden" name="to" value="complete" />
                 <input name="note" placeholder={t("Notiz, optional")} aria-label={t("Notiz")} />
-                <button type="submit" className="secondary">{t("Als durchgeführt melden")}</button>
+                <SubmitButton className="secondary">{t("Als durchgeführt melden")}</SubmitButton>
               </form>
             )}
           </div>
@@ -456,7 +458,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <textarea name="note" rows={2} maxLength={1000} required />
                 <span className="price-note">{t("Steht im Verlauf und auf dem Storno-Beleg. Den Status ändert sie nicht, klären müssen Sie das direkt miteinander.")}</span>
               </label>
-              <div><button type="submit" className="secondary">{t("Stellungnahme abgeben")}</button></div>
+              <div><SubmitButton className="secondary">{t("Stellungnahme abgeben")}</SubmitButton></div>
             </form>
           )}
           {booking.status !== "CANCELLED" && booking.status !== "DISPUTED" && booking.status !== "NO_SHOW" && (
@@ -469,7 +471,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                     <input type="hidden" name="bookingId" value={booking.id} />
                     <input type="hidden" name="to" value="return" />
                     <input name="note" required placeholder={t("Grund der Rückgabe")} aria-label={t("Grund der Rückgabe")} />
-                    <button type="submit" className="danger">{t("Auftrag zurückgeben")}</button>
+                    <SubmitButton className="danger" confirm={{ title: t("Auftrag zurückgeben?"), text: `${tripLine} ${t("Der Auftrag wird wieder frei, der Auftraggeber wird informiert.")}`, yes: t("Auftrag zurückgeben"), no: t("Abbrechen") }}>{t("Auftrag zurückgeben")}</SubmitButton>
                   </form>
                 )}
                 {booking.status === "CONFIRMED" && (
@@ -485,7 +487,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                     <input type="hidden" name="bookingId" value={booking.id} />
                     <input type="hidden" name="to" value="cancel" />
                     <input name="note" required placeholder={t("Grund der Stornierung")} aria-label={t("Grund der Stornierung")} />
-                    <button type="submit" className="danger">{t("Buchung stornieren")}</button>
+                    <SubmitButton className="danger" confirm={{ title: t("Buchung stornieren?"), text: `${tripLine} ${booking.cancellationTerms ? t("Stornobedingungen: {terms}", { terms: booking.cancellationTerms }) : t("Es sind keine Stornobedingungen vereinbart.")} ${t("Das lässt sich nicht zurücknehmen.")}`, yes: t("Buchung stornieren"), no: t("Abbrechen") }}>{t("Buchung stornieren")}</SubmitButton>
                   </form>
                 )}
                 <form action={bookingTransitionAction} className="inline">
@@ -493,7 +495,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="bookingId" value={booking.id} />
                   <input type="hidden" name="to" value="dispute" />
                   <input name="note" required placeholder={t("Was ist passiert?")} aria-label={t("Problembeschreibung")} />
-                  <button type="submit" className="danger">{t("Problem melden")}</button>
+                  <SubmitButton className="danger">{t("Problem melden")}</SubmitButton>
                 </form>
               </div>
             </details>
@@ -519,7 +521,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               ))}
               <label>{t("Kommentar, optional")}<textarea name="comment" rows={2} maxLength={300} placeholder={t("z. B. pünktlich, sauberes Fahrzeug, schnell bezahlt")} /></label>
               {rateDeadline && <p className="price-note">{t("Bewerten können Sie bis {date}. Sichtbar wird Ihre Bewertung, sobald {org} ebenfalls bewertet hat.", { date: f.date(rateDeadline), org: otherName })}</p>}
-              <div><button type="submit">{t("Bewertung abgeben")}</button></div>
+              <div><SubmitButton>{t("Bewertung abgeben")}</SubmitButton></div>
             </form>
           )}
           {myRating && (
@@ -536,7 +538,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="ratingId" value={myRating.id} />
                   <input name="reason" placeholder={t("Grund, optional")} aria-label={t("Grund der Meldung")} maxLength={500} />
-                  <button type="submit" className="secondary">{t("Antwort melden")}</button>
+                  <SubmitButton className="secondary">{t("Antwort melden")}</SubmitButton>
                 </form>
               )}
             </div>
@@ -552,7 +554,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="ratingId" value={theirRating.id} />
                   <label>{t("Antworten, einmal möglich")}<textarea name="reply" rows={2} maxLength={300} required /></label>
-                  <div><button type="submit" className="secondary">{t("Antwort senden")}</button></div>
+                  <div><SubmitButton className="secondary">{t("Antwort senden")}</SubmitButton></div>
                 </form>
               )}
               {theirRating.comment && !theirRating.reportedByMe && (
@@ -560,7 +562,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="ratingId" value={theirRating.id} />
                   <input name="reason" placeholder={t("Grund, optional")} aria-label={t("Grund der Meldung")} maxLength={500} />
-                  <button type="submit" className="secondary">{t("Kommentar melden")}</button>
+                  <SubmitButton className="secondary">{t("Kommentar melden")}</SubmitButton>
                 </form>
               )}
             </div>
@@ -597,20 +599,20 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             <form action={setEscalationAction} className="actions-row">
               <input type="hidden" name="requestId" value={r.id} />
               <label>{t("Automatisch weitergeben nach")}<EscalateSelect name="escalateAfterMinutes" value={r.escalateAfterMinutes} /></label>
-              <button type="submit" className="secondary">{t("Speichern")}</button>
+              <SubmitButton className="secondary">{t("Speichern")}</SubmitButton>
             </form>
           )}
           <div className="actions-row">
             {actorCan(actor, "jobs.accept") && (
               <form action={takeOwnRequestAction}>
                 <input type="hidden" name="requestId" value={r.id} />
-                <button type="submit" className="accent">{t("Selbst fahren")}</button>
+                <SubmitButton className="accent">{t("Selbst fahren")}</SubmitButton>
               </form>
             )}
             {r.audience !== "MARKET" && (
               <form action={advanceAudienceAction}>
                 <input type="hidden" name="requestId" value={r.id} />
-                <button type="submit" className="secondary">{t(r.audience === "OWN" ? "Jetzt an Partner weitergeben" : "Jetzt an die ganze Börse")}</button>
+                <SubmitButton className="secondary">{t(r.audience === "OWN" ? "Jetzt an Partner weitergeben" : "Jetzt an die ganze Börse")}</SubmitButton>
               </form>
             )}
           </div>
@@ -620,7 +622,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       {role === "requester" && r.status === "OPEN" && (
         <form action={cancelTransferRequestAction} className="gap-bottom">
           <input type="hidden" name="requestId" value={r.id} />
-          <button type="submit" className="danger">{t("Auftrag zurückziehen")}</button>
+          <SubmitButton className="danger" confirm={{ title: t("Auftrag zurückziehen?"), text: `${tripLine} ${t("Offene Angebote verfallen. Das lässt sich nicht zurücknehmen.")}`, yes: t("Auftrag zurückziehen"), no: t("Abbrechen") }}>{t("Auftrag zurückziehen")}</SubmitButton>
         </form>
       )}
 
@@ -648,7 +650,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                   <input type="hidden" name="requestId" value={r.id} />
                   <input type="hidden" name="threadOrgId" value={th.threadOrgId} />
                   <textarea name="body" rows={2} maxLength={1000} required aria-label={t("Nachricht")} placeholder={t("Nachricht schreiben")} />
-                  <div><button type="submit" className="secondary">{t("Senden")}</button></div>
+                  <div><SubmitButton className="secondary">{t("Senden")}</SubmitButton></div>
                 </form>
               )}
             </div>
@@ -677,7 +679,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <label>{t("Bezeichnung")}<input name="title" maxLength={160} placeholder={t("z. B. Voucher, Flugticket")} /></label>
                 <label>{t("Datei")}{" "}<small>{t("PDF, PNG oder JPEG, max. 5 MB")}</small><input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required /></label>
               </div>
-              <div><button type="submit" className="secondary">{t("Hochladen")}</button></div>
+              <div><SubmitButton className="secondary">{t("Hochladen")}</SubmitButton></div>
             </form>
           )}
         </section>

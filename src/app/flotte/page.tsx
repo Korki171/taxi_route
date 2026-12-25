@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -73,7 +74,7 @@ export default async function FleetPage({ searchParams }: { searchParams: SP }) 
                             <form action={setVehicleActiveAction}>
                               <input type="hidden" name="vehicleId" value={v.id} />
                               <input type="hidden" name="active" value={v.active ? "0" : "1"} />
-                              <button type="submit" className="link">{v.active ? t("Stilllegen") : t("Wieder aktivieren")}</button>
+                              <SubmitButton className="link">{v.active ? t("Stilllegen") : t("Wieder aktivieren")}</SubmitButton>
                             </form>
                           </td>
                         </tr>
@@ -93,7 +94,7 @@ export default async function FleetPage({ searchParams }: { searchParams: SP }) 
                   <label>{t("Gepäckstücke")}<input type="number" name="luggage" min={0} max={80} required /></label>
                   <label>{t("Skiausrüstung")}<input type="number" name="skiCapacity" min={0} max={60} defaultValue={0} /></label>
                 </div>
-                <div><button type="submit">{t("Fahrzeug anlegen")}</button></div>
+                <div><SubmitButton>{t("Fahrzeug anlegen")}</SubmitButton></div>
               </form>
               </details>
             </section>
@@ -127,7 +128,7 @@ export default async function FleetPage({ searchParams }: { searchParams: SP }) 
                   </div>
                 )}
                 <label>{t("Notiz")}<input name="note" maxLength={500} placeholder={t("z. B. Rückfahrt nach Gästeabgabe am Terminal 1")} /></label>
-                <div><button type="submit">{t("Fahrt veröffentlichen")}</button></div>
+                <div><SubmitButton>{t("Fahrt veröffentlichen")}</SubmitButton></div>
                 <p className="price-note flush">{t("Neue Fahrten sind zunächst „geplant, unverbindlich“. Erst wenn Sie sie bestätigen, gelten sie als verbindliche Kapazität. Passende Aufträge finden Sie danach unter")}{" "}<Link href="/boerse?view=rueckfahrten">{t("Passende Rückfahrten")}</Link>.</p>
               </form>
             </section>

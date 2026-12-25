@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { VehicleCategory } from "@prisma/client";
@@ -70,7 +71,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: SP
                             <form action={addPartnerAction}>
                               <input type="hidden" name="partnerOrgId" value={o.id} />
                               <input type="hidden" name="back" value="/boerse/firmen" />
-                              <button type="submit" className="link">{t("Als Partner")}</button>
+                              <SubmitButton className="link">{t("Als Partner")}</SubmitButton>
                             </form>
                           )}
                         </div>
