@@ -44,6 +44,8 @@ export function SiteFooter({ t, loggedIn }: { t: T; loggedIn: boolean }) {
 
   return (
     <footer className="hp-foot">
+      {/* Besucherzahlen und Ladezeiten ohne Cookies: erst in Vercel einschalten, dann WEB_ANALYTICS=1 setzen (docs/BETRIEB.md) */}
+      {process.env.WEB_ANALYTICS === "1" && <><script defer src="/_vercel/insights/script.js" /><script defer src="/_vercel/speed-insights/script.js" /></>}
       <div className="hp-foot-brand">
         <Link href="/" aria-label={t("Transferborsa, zur Startseite")}><Logo /></Link>
         <p>{t("Die Börse für Taxi- und Transferunternehmen in Tirol.")}</p>

@@ -17,7 +17,7 @@ async function main() {
   }
   await db.user.upsert({
     where: { email },
-    create: { email, name: "Plattform-Admin", passwordHash: await hashPassword(password), isPlatformAdmin: true },
+    create: { email, name: "Plattform-Admin", passwordHash: await hashPassword(password), isPlatformAdmin: true, emailVerifiedAt: new Date() },
     update: { isPlatformAdmin: true },
   });
   console.log(`Plattformadmin ${email} ist eingerichtet.`);
@@ -30,7 +30,7 @@ async function main() {
     for (const d of demo) {
       if (await db.user.findUnique({ where: { email: d.email } })) continue;
       const user = await db.user.create({
-        data: { email: d.email, name: `Inhaber ${d.name}`, passwordHash: await hashPassword("demo-passwort-123") },
+        data: { email: d.email, name: `Inhaber ${d.name}`, passwordHash: await hashPassword("demo-passwort-123"), emailVerifiedAt: new Date() },
       });
       await db.organization.create({
         data: {

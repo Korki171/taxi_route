@@ -32,10 +32,12 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=(), payment=(), usb=()" },
-          // Erst nur beobachten (Report-Only), damit Karte und Seiten nicht brechen; später scharf schalten.
-          { key: "Content-Security-Policy-Report-Only", value: CSP },
+          // Im Entwicklungsmodus nur beobachten: Next.js braucht dort eval.
+          { key: process.env.NODE_ENV === "production" ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", value: CSP },
         ],
       },
+      // Bilder und Film der Startseite: ein Tag aus dem Cache, danach im Hintergrund erneuern
+      { source: "/landing/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ];
   },
 };

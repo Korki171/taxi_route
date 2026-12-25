@@ -95,7 +95,7 @@ export const transportProfileSchema = z.object({
 
 export const memberRoleSchema = z.enum(["OWNER", "ADMIN", "DISPATCHER", "BOOKER", "FINANCE", "VIEWER"]);
 
-export function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, data: unknown): T {
+export function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
   const r = schema.safeParse(data);
   if (!r.success) {
     const first = r.error.issues[0];

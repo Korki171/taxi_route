@@ -3,6 +3,7 @@ import "./landing.css";
 import { HeroFilm } from "./HeroFilm";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
+import { appUrl } from "@/server/email";
 import { getI18n } from "@/server/i18n";
 import { PLANS } from "@/lib/plans";
 
@@ -43,8 +44,17 @@ export async function Landing({ appHref }: { appHref?: string } = {}) {
   const { t, f } = await getI18n();
   const registerHref = appHref ?? "/register?type=TRANSPORT_COMPANY";
   const register = appHref ? t("Zur App") : t("Unternehmen registrieren");
+  // Für Suchmaschinen und Antwortdienste: wer wir sind und die häufigen Fragen, wortgleich mit der Seite
+  const facts = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", name: "Transferborsa", url: appUrl("/"), logo: appUrl("/icon-512.png"), areaServed: "Tirol", description: t("Die Börse für Taxi- und Transferunternehmen in Tirol.") },
+      { "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: t(q), acceptedAnswer: { "@type": "Answer", text: t(a) } })) },
+    ],
+  };
   return (
     <div className="hp">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(facts).replace(/</g, "\\u003c") }} />
       <SiteHeader path="/" appHref={appHref} sections />
       <main>
         <HeroFilm

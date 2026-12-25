@@ -953,3 +953,7 @@ ol.week li.free-day .week-n { color: var(--ok); font-weight: 600; }
   .ride { padding: 10px 12px; font-size: 14px; }
   .ride strong { font-size: 15px; }
 }
+
+/* Hinweis: E-Mail-Adresse noch nicht bestätigt */
+.verify { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; background: var(--warn-bg); color: var(--warn); }
+.verify button.link { color: inherit; }

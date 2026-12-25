@@ -67,6 +67,7 @@ export async function updateTransportProfile(actor: Actor | null, input: unknown
  */
 export async function requestCapabilityReview(actor: Actor | null, capability: Capability) {
   requirePermission(actor, "capabilities.request");
+  if (!actor.emailVerified) throw invalid("Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse.");
   const orgId = actor.org.id;
   const current = actor.org.capabilities[capability];
   if (current === "PENDING_REVIEW") throw invalid("Die Prüfung ist bereits beantragt.");

@@ -45,7 +45,7 @@ export default function Datenschutz() {
       <h2>4. Empfänger und Auftragsverarbeiter</h2>
       <ul>
         <li>Hosting: Vercel Inc. [Region, Vertrag zur Auftragsverarbeitung]</li>
-        <li>Datenbank: [Anbieter, z. B. Neon, Region EU (Frankfurt)]</li>
+        <li>Datenbank: Supabase [Region und Vertrag zur Auftragsverarbeitung eintragen]</li>
         <li>E-Mail-Versand: Resend [Region, Vertrag zur Auftragsverarbeitung]</li>
         <li>
           Kartendarstellung auf der Live-Karte: Straßenkarte von OpenFreeMap (openfreemap.org), Satellitenbild, Relief und Beschriftung von Esri
@@ -61,7 +61,7 @@ export default function Datenschutz() {
 
       <h2>5. Speicherdauer</h2>
       <p>
-        Wir speichern Daten, solange das Konto besteht, und danach nur, soweit gesetzliche Aufbewahrungspflichten bestehen
+        Unter „Mein Konto“ können Sie Ihr Konto jederzeit selbst löschen. Wir speichern Daten, solange das Konto besteht, und danach nur, soweit gesetzliche Aufbewahrungspflichten bestehen
         (z. B. sieben Jahre für buchhaltungsrelevante Unterlagen). [Fristen für Prüfunterlagen und Buchungen festlegen.]
       </p>
 

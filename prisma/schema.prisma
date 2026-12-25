@@ -104,6 +104,11 @@ model User {
   isPlatformAdmin   Boolean              @default(false)
   /// Zwei-Faktor-Anmeldung: nach dem Passwort zusätzlich ein Code per E-Mail
   twoFactorEmail    Boolean              @default(false)
+  /// Bestätigte E-Mail-Adresse; nötig, um die Prüfung eines Unternehmens zu beantragen
+  emailVerifiedAt      DateTime?
+  /// SHA-256 des Tokens im Bestätigungslink
+  emailVerifyHash      String?   @unique
+  emailVerifyExpiresAt DateTime?
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
   memberships       Membership[]

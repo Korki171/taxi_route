@@ -58,7 +58,7 @@ export async function resetPassword(token: string, input: unknown) {
   const row = await findValidToken(token);
   const res = await db.passwordResetToken.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
   if (res.count !== 1) throw notFound("Der Link ist ungültig oder abgelaufen.");
-  await db.user.update({ where: { id: row.userId }, data: { passwordHash: await hashPassword(password) } });
+  await db.user.update({ where: { id: row.userId }, data: { passwordHash: await hashPassword(password), emailVerifiedAt: new Date() } });
   await invalidateAllSessions(row.userId);
   await audit(db, { actorUserId: row.userId, action: "user.password_reset", targetId: row.userId });
   return row.userId;

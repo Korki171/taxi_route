@@ -15,6 +15,7 @@ export type Actor = {
   email: string;
   name: string;
   isPlatformAdmin: boolean;
+  emailVerified: boolean;
   org: {
     id: string;
     name: string;
@@ -51,6 +52,7 @@ export async function loadActor(userId: string, activeOrgId: string | null): Pro
     email: user.email,
     name: user.name,
     isPlatformAdmin: user.isPlatformAdmin,
+    emailVerified: !!user.emailVerifiedAt,
     org: membership
       ? {
           id: membership.organization.id,
