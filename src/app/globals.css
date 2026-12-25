@@ -209,6 +209,7 @@ dl.kv.handoff-split { margin: 12px 0 4px; padding: 10px 12px; background: var(--
 a.badge:hover { text-decoration: underline; }
 .flash { padding: 12px 14px; margin-bottom: var(--gap); border-left: 3px solid currentColor; }
 .flash.error { background: var(--bad-bg); color: var(--bad); }
+.flash.warn { background: var(--warn-bg); color: var(--warn); }
 .flash.ok { background: var(--ok-bg); color: var(--ok); }
 .flash a { color: inherit; font-weight: 600; }
 /* Mitteilungen aufs Gerät: Hinweis in der Börse und Schalter in den Einstellungen */
@@ -330,6 +331,8 @@ button.secondary:hover, .btn.secondary:hover { border-color: var(--text); backgr
 button.danger, .btn.danger { background: transparent; border-color: var(--bad); color: var(--bad); }
 button.danger:hover { background: var(--bad-bg); }
 button.link { border: 0; background: none; color: var(--muted); padding: 0 2px; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; }
+button.save-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 500; }
+button.save-btn:hover { color: var(--text); background: none; }
 button.link:hover { color: var(--text); background: none; }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 button.big, .btn.big { min-height: 56px; padding: 0 22px; font-size: 17px; font-weight: 600; width: 100%; }

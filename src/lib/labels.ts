@@ -79,7 +79,7 @@ export const VEHICLE_LABEL: Record<VehicleCategory, string> = {
 };
 
 export function statusTone(s: string): "ok" | "warn" | "bad" | "neutral" {
-  if (["VERIFIED", "APPROVED", "ACTIVE", "CONFIRMED", "ACCEPTED", "COMPLETED", "ASSIGNED", "RESPONDED", "AWARDED"].includes(s)) return "ok";
+  if (["VERIFIED", "APPROVED", "ACTIVE", "CONFIRMED", "ACCEPTED", "COMPLETED", "ASSIGNED", "RESPONDED", "AWARDED", "QUOTED"].includes(s)) return "ok";
   if (["PENDING_REVIEW", "PENDING", "RESTRICTED", "SUBMITTED", "IN_PROGRESS", "PLANNED", "OPEN"].includes(s)) return "warn";
   if (["REJECTED", "SUSPENDED", "CANCELLED", "DISPUTED", "DECLINED", "NO_SHOW"].includes(s)) return "bad";
   return "neutral";
@@ -104,6 +104,34 @@ export const TRANSFER_STATUS_LABEL: Record<string, string> = {
   CANCELLED: "Storniert",
   DISPUTED: "Beanstandet",
   NO_SHOW: "Nicht erschienen",
+};
+
+/** Felder eines Auftrags, wie sie im Verlauf unter „Auftrag geändert“ stehen. */
+export const REQUEST_FIELD_LABEL: Record<string, string> = {
+  kind: "Art der Fahrt",
+  pickupPlaceId: "Abholort",
+  dropoffPlaceId: "Zielort",
+  pickupAddress: "Abholadresse",
+  dropoffAddress: "Zieladresse",
+  pickupAt: "Abholzeit",
+  pickupWindowMinutes: "Zeitfenster",
+  passengers: "Personen",
+  luggage: "Gepäckstücke",
+  skiEquipment: "Skiausrüstung",
+  specialLuggage: "Sondergepäck",
+  vehicleCategory: "Fahrzeugkategorie",
+  childSeats: "Kindersitze",
+  requirements: "Besondere Anforderungen",
+  flightNumber: "Flugnummer",
+  flightArrivalAt: "Landung laut Flugplan",
+  pickupNotes: "Hinweise zur Abholung",
+  priceMode: "Preisart",
+  priceCents: "Preis",
+  handoffSharePercent: "Abgabe-Anteil",
+  quoteDeadline: "Angebotsfrist",
+  bookingTerms: "Buchungsbedingungen",
+  cancellationTerms: "Stornobedingungen",
+  passenger: "Fahrgast",
 };
 
 export const BOOKING_STATUS_LABEL: Record<string, string> = {

@@ -1,6 +1,7 @@
 "use server";
 
 import type { Capability } from "@prisma/client";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSession, invalidateSession } from "@/server/auth/session";
 import { AppError, invalid } from "@/server/errors";
@@ -38,9 +39,11 @@ import {
   inviteProviders,
   openRequestToMarket,
   rejectQuote,
+  setRequestSaved,
   startTrip,
   submitQuote,
   takeFixedPriceRequest,
+  updateTransferRequest,
   withdrawQuote,
 } from "@/server/services/marketplace";
 import { fromLocalInput } from "@/lib/format";
@@ -328,20 +331,27 @@ function cents(fd: FormData, k: string) {
   return c == null ? "" : Number.isNaN(c) ? "invalid" : c;
 }
 
+/** Angaben aus dem Auftragsformular (Einstellen und Bearbeiten). */
+function orderInput(fd: FormData) {
+  const byPlane = str(fd, "byPlane") === "yes";
+  return {
+    ...formObject(fd, [
+      "kind", "pickupPlaceId", "dropoffPlaceId", "pickupAddress", "dropoffAddress", "pickupWindowMinutes", "passengers",
+      "luggage", "skiEquipment", "specialLuggage", "vehicleCategory", "childSeats", "requirements",
+      "pickupNotes", "priceMode", "handoffSharePercent", "bookingTerms", "cancellationTerms", "clientReference", "passengerName", "passengerPhone",
+    ]),
+    pickupAt: localDate(fd, "pickupAt"),
+    flightNumber: byPlane ? str(fd, "flightNumber") : "",
+    flightArrivalAt: byPlane ? localDate(fd, "flightArrivalAt") : "",
+    quoteDeadline: localDate(fd, "quoteDeadline"),
+    priceCents: cents(fd, "price"),
+  };
+}
+
 export async function createTransferRequestAction(fd: FormData) {
   await runAction("/boerse/neu", async () => {
-    const byPlane = str(fd, "byPlane") === "yes";
     const req = await createTransferRequest(await getActor(), {
-      ...formObject(fd, [
-        "kind", "pickupPlaceId", "dropoffPlaceId", "pickupAddress", "dropoffAddress", "pickupWindowMinutes", "passengers",
-        "luggage", "skiEquipment", "specialLuggage", "vehicleCategory", "childSeats", "requirements",
-        "pickupNotes", "priceMode", "handoffSharePercent", "bookingTerms", "cancellationTerms", "clientReference", "passengerName", "passengerPhone",
-      ]),
-      pickupAt: localDate(fd, "pickupAt"),
-      flightNumber: byPlane ? str(fd, "flightNumber") : "",
-      flightArrivalAt: byPlane ? localDate(fd, "flightArrivalAt") : "",
-      quoteDeadline: localDate(fd, "quoteDeadline"),
-      priceCents: cents(fd, "price"),
+      ...orderInput(fd),
       visibility: str(fd, "visibility"),
       audience: str(fd, "audience"),
       escalateAfterMinutes: str(fd, "escalateAfterMinutes"),
@@ -349,6 +359,25 @@ export async function createTransferRequestAction(fd: FormData) {
     });
     return withParam(`/boerse/auftrag/${req.id}`, "ok", req.visibility === "INVITED" ? "Anfrage an die ausgewählten Unternehmen geschickt." : "Auftrag veröffentlicht.");
   });
+}
+
+export async function updateTransferRequestAction(fd: FormData) {
+  const id = str(fd, "requestId");
+  await runAction(`/boerse/auftrag/${id}/bearbeiten`, async () => {
+    const { changed, droppedQuotes } = await updateTransferRequest(await getActor(), id, orderInput(fd), Number(str(fd, "revision")));
+    return withParam(`/boerse/auftrag/${id}`, "ok", droppedQuotes ? "Auftrag geändert. Bisherige Angebote gelten nicht mehr, die Anbieter sind informiert." : changed.length ? "Auftrag geändert." : "Gespeichert.");
+  });
+}
+
+/** Merken ohne Seitenwechsel: die Liste bleibt an ihrer Stelle stehen. */
+export async function setRequestSavedAction(fd: FormData) {
+  try {
+    await setRequestSaved(await getActor(), str(fd, "requestId"), str(fd, "saved") === "1");
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    redirect(e.code === "UNAUTHENTICATED" ? "/login" : withParam("/boerse", "error", e.message));
+  }
+  revalidatePath("/boerse", "layout");
 }
 
 export async function sendMessageAction(fd: FormData) {
@@ -465,7 +494,7 @@ export async function cancelTransferRequestAction(fd: FormData) {
 export async function takeFixedPriceAction(fd: FormData) {
   const id = str(fd, "requestId");
   await runAction(`/boerse/auftrag/${id}`, async () => {
-    await takeFixedPriceRequest(await getActor(), id, { vehicleId: str(fd, "vehicleId") || undefined });
+    await takeFixedPriceRequest(await getActor(), id, { vehicleId: str(fd, "vehicleId") || undefined, revision: Number(str(fd, "revision")) });
     return withParam(`/boerse/auftrag/${id}`, "ok", "Auftrag verbindlich übernommen.");
   });
 }
@@ -478,7 +507,7 @@ export async function submitQuoteAction(fd: FormData) {
       vehicleCategory: str(fd, "vehicleCategory"),
       message: str(fd, "message"),
       validUntil: localDate(fd, "validUntil") || undefined,
-    });
+    }, Number(str(fd, "revision")));
     return withParam(`/boerse/auftrag/${id}`, "ok", "Angebot abgegeben.");
   });
 }
@@ -493,7 +522,7 @@ export async function withdrawQuoteAction(fd: FormData) {
 export async function acceptQuoteAction(fd: FormData) {
   const id = str(fd, "requestId");
   await runAction(`/boerse/auftrag/${id}`, async () => {
-    await acceptQuote(await getActor(), str(fd, "quoteId"));
+    await acceptQuote(await getActor(), str(fd, "quoteId"), Number(str(fd, "amountCents")));
     return withParam(`/boerse/auftrag/${id}`, "ok", "Angebot angenommen. Die Buchung ist verbindlich.");
   });
 }

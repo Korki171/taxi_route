@@ -26,7 +26,7 @@ type Note = { email: Email | null; push: { orgId: string; message: PushMessage }
 
 const localeOf = (country: string): Locale => (["AT", "DE", "CH", "LI"].includes(country) ? "de" : "en");
 
-type Req = { id: string; number: number; pickupPlaceId: string; dropoffPlaceId: string; pickupAt: Date };
+type Req = { id: string; number: number; pickupPlaceId: string; dropoffPlaceId: string; pickupAt: Date; revision: number };
 
 type Opts = { vars?: Record<string, string | number>; /** Kurztext der Mitteilung; sonst die erste Zeile */ pushBody?: string; takeable?: boolean; email?: boolean };
 
@@ -61,7 +61,7 @@ function note(org: Org, req: Req, subject: string, lines: string[], opts: Opts =
         url: path,
         tag: `${subject}:${req.id}`,
         ...(opts.takeable
-          ? { takeRequestId: req.id, actions: [{ action: "take" as const, title: t("Übernehmen") }, { action: "open" as const, title: t("Ansehen") }] }
+          ? { takeRequestId: req.id, takeRevision: req.revision, actions: [{ action: "take" as const, title: t("Übernehmen") }, { action: "open" as const, title: t("Ansehen") }] }
           : {}),
       },
     },
@@ -256,6 +256,17 @@ export async function notifyBookingReturned(requestId: string, providerOrgId: st
       "Begründung: {note}",
     ], { vars: { actor: provider.name, note: reason } }),
   ]);
+}
+
+/** Geänderter Auftrag: an die Unternehmen, deren Angebot dadurch hinfällig ist. */
+export async function notifyRequestUpdated(quoteIds: string[]) {
+  const quotes = await db.quote.findMany({ where: { id: { in: quoteIds } }, include: { providerOrg: { select: orgSelect }, request: true } });
+  await deliver(
+    quotes.map((q) => note(q.providerOrg, q.request, "Auftrag {ref} geändert", [
+      "Der Auftraggeber hat {route} ({pickup}) geändert. Ihr Angebot gilt nicht mehr.",
+      "Bitte prüfen Sie die neuen Angaben und geben Sie bei Interesse ein neues Angebot ab.",
+    ])),
+  );
 }
 
 /** Zurückgezogener Auftrag: an Unternehmen, die ein Angebot abgegeben hatten. */

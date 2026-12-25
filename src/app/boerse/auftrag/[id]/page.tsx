@@ -5,7 +5,7 @@ import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import type { VehicleCategory } from "@prisma/client";
 import { AppShell } from "@/components/AppShell";
-import { Load, ProviderPicker, Route, VehicleSelect } from "@/components/market";
+import { Load, ProviderPicker, Route, SaveButton, VehicleSelect } from "@/components/market";
 import { Badge, Flash, StarMark, StarRow, Stars, type SP } from "@/components/ui";
 import { fmtDateTime, fmtMinutes, fmtTime } from "@/lib/format";
 import {
@@ -13,6 +13,7 @@ import {
   INVITATION_STATUS_LABEL,
   TRIP_STAGE_LABEL,
   QUOTE_STATUS_LABEL,
+  REQUEST_FIELD_LABEL,
   TRANSFER_STATUS_LABEL,
   RIDE_KIND_LABEL,
   VEHICLE_LABEL,
@@ -138,7 +139,9 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         </div>
         <div className="inline">
           {r.visibility === "INVITED" && <span className="badge neutral">{t("Gezielte Anfrage")}</span>}
-          <Badge status={r.status}>{t(TRANSFER_STATUS_LABEL[r.status])}</Badge>
+          {role === "requester" && r.status === "OPEN" && openQuotes.length > 0 ? <Badge status="QUOTED">{t("Angebote erhalten")}</Badge> : <Badge status={r.status}>{t(TRANSFER_STATUS_LABEL[r.status])}</Badge>}
+          {role === "market" && actorCan(actor, "jobs.accept") && <SaveButton requestId={r.id} saved={data.saved} />}
+          {role === "requester" && r.status === "OPEN" && actorCan(actor, "transfers.request") && <Link href={`/boerse/auftrag/${r.id}/bearbeiten`} className="btn secondary">{t("Bearbeiten")}</Link>}
         </div>
       </div>
       <Flash searchParams={sp} />
@@ -252,6 +255,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 : t("Mit der Übernahme gilt: Es sind keine Stornobedingungen vereinbart.")}</p>
               <form action={takeFixedPriceAction} className="inline">
                 <input type="hidden" name="requestId" value={r.id} />
+                <input type="hidden" name="revision" value={r.revision} />
                 {vehicles.length > 0 && (
                   <select name="vehicleId" defaultValue="" aria-label={t("Fahrzeug")}>
                     <option value="">{t("Fahrzeug später zuweisen")}</option>
@@ -273,6 +277,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               {(!myQuote || myQuote.status === "SUBMITTED" || myQuote.status === "WITHDRAWN") && (
                 <form action={submitQuoteAction} className="stack">
                   <input type="hidden" name="requestId" value={r.id} />
+                  <input type="hidden" name="revision" value={r.revision} />
                   <div className="fields">
                     <label>{t("Ihr Preis in €")}<input name="amount" inputMode="decimal" required defaultValue={myQuote ? (myQuote.amountCents / 100).toFixed(2).replace(".", ",") : ""} /></label>
                     <label>{t("Fahrzeug")}<VehicleSelect name="vehicleCategory" required defaultValue={myQuote?.vehicleCategory ?? r.vehicleCategory ?? undefined} /></label>
@@ -318,6 +323,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                             <form action={acceptQuoteAction}>
                               <input type="hidden" name="requestId" value={r.id} />
                               <input type="hidden" name="quoteId" value={q.id} />
+                              <input type="hidden" name="amountCents" value={q.amountCents} />
                               <button type="submit">{t("Annehmen")}</button>
                             </form>
                             <form action={rejectQuoteAction}>
@@ -682,13 +688,14 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           <h2>{t("Verlauf")}</h2>
           <ol className="timeline">
             {events.map((e) => {
-              const d = (e.data ?? {}) as { note?: string; amountCents?: number };
+              const d = (e.data ?? {}) as { note?: string; amountCents?: number; changed?: string[] };
               return (
                 <li key={e.id}>
                   <time dateTime={e.createdAt.toISOString()}>{f.dateTime(e.createdAt)}</time>
                   <span>
                     {t(EVENT_LABEL[e.type] ?? e.type)} · {orgName(e.actorOrgId)}
                     {typeof d.amountCents === "number" ? `, ${f.money(d.amountCents)}` : ""}
+                    {d.changed?.length ? <span className="price-note">{d.changed.map((k) => t(REQUEST_FIELD_LABEL[k] ?? k)).join(", ")}</span> : null}
                     {d.note ? <span className="price-note">„{d.note}“</span> : null}
                   </span>
                 </li>

@@ -255,6 +255,7 @@ model Organization {
   locations         OrgLocation[]
   tenders           Tender[]
   tenderBids        TenderBid[]
+  savedRequests     SavedRequest[]
 }
 
 /// Sperrliste: gesperrte Unternehmen sehen keine Aufträge dieses Unternehmens.
@@ -532,6 +533,8 @@ model TransferRequest {
   shareToken           String            @unique @default(dbgenerated("replace((gen_random_uuid())::text, '-'::text, ''::text)"))
   /// Nach so vielen Minuten ohne Übernahme geht der Auftrag automatisch zur nächsten Stufe (null = nie)
   escalateAfterMinutes Int?
+  /// Zählt bei jeder Bearbeitung hoch; Annahmen gelten nur für den gesehenen Stand
+  revision             Int               @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -542,9 +545,22 @@ model TransferRequest {
   events            TransferEvent[]
   invitations       QuoteInvitation[]
   messages          Message[]
+  savedBy           SavedRequest[]
 
   @@index([status, pickupAt])
   @@index([requesterOrgId])
+}
+
+/// Von einem Unternehmen gemerkter Börsenauftrag
+model SavedRequest {
+  orgId     String
+  org       Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  requestId String
+  request   TransferRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+
+  @@id([orgId, requestId])
+  @@index([requestId])
 }
 
 /// Sensible Fahrgastdaten, getrennt gespeichert und nur für Beteiligte sichtbar.
