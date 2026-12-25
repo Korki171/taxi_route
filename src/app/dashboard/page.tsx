@@ -267,6 +267,12 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
                   <Link href="/statistik">{t("Auswertung")}</Link>
                 </li>
               )}
+              {(canMarket || canRequest) && (
+                <li>
+                  <span>{t("Was Sie mit Partnern abrechnen, Monat für Monat")}</span>
+                  <Link href="/abrechnung">{t("Abrechnung")}</Link>
+                </li>
+              )}
               <li>
                 <span>{t("{n} Teammitglied(er)", { n: org._count.memberships })}</span>
                 <Link href="/organization/members">{t("Team verwalten")}</Link>

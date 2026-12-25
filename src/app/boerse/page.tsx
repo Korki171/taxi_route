@@ -8,7 +8,7 @@ import { PushSetup } from "@/components/PushSetup";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Empty, Load, PlaceSelect, Route, SaveButton, VehicleSelect } from "@/components/market";
 import { Badge, Flash, Stars, type SP } from "@/components/ui";
-import { BoardMap, type BoardMapPoint } from "@/components/BoardMap";
+import { BoardMap, type BoardMapPoint, type BoardMapRide } from "@/components/BoardMap";
 import { ratingSummaries } from "@/server/services/ratings";
 import { fmtDateTime, fmtMinutes, fmtTime } from "@/lib/format";
 import {
@@ -21,6 +21,7 @@ import {
   VEHICLE_LABEL,
 } from "@/lib/labels";
 import { formatCents } from "@/lib/money";
+import { roadRoute } from "@/lib/road-routes";
 import { REGION_LABEL, getPlace, placeName } from "@/lib/places";
 import { actorCan, type OrgActor } from "@/server/authz/context";
 import { listMarketCapacity } from "@/server/services/fleet";
@@ -109,8 +110,7 @@ export default async function BoersePage({ searchParams }: { searchParams: SP })
         </div>
       </div>
       <Flash searchParams={sp} />
-      {/* Mit offener Karte nicht: sie würde jedes Mal neu aufgebaut */}
-      {LIVE_VIEWS.has(view.id) && sp.map !== "1" && <AutoRefresh />}
+      {LIVE_VIEWS.has(view.id) && <AutoRefresh />}
       {actorCan(actor, "jobs.accept") && <PushSetup banner />}
       <div className="view-row">
       {groups.length > 1 && (
@@ -152,23 +152,22 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
   const active = FILTER_KEYS.some((k) => sp[k]);
   const activeCount = FILTER_KEYS.filter((k) => sp[k]).length + (sp.sort && sp.sort !== "pickup" && sp.sort in SORT_LABEL ? 1 : 0);
   const stars = await ratingSummaries(rows.map((r) => r.requesterOrg.id));
-  // Karte: ein Punkt je Abholort, nur auf Wunsch geladen (?map=1)
+  // Karte: ein Punkt je Abholort, am Rechner immer daneben, am Handy auf Wunsch (?map=1)
   const showMap = sp.map === "1";
   const mapQuery = new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => sp[k]).map((k) => [k, sp[k]!])), ...(showMap ? {} : { map: "1" }) }).toString();
   const mapPoints: BoardMapPoint[] = [];
-  if (showMap) {
-    for (const r of rows) {
-      const place = getPlace(r.pickupPlaceId);
-      if (!place) continue;
-      let point = mapPoints.find((x) => x.id === place.id);
-      if (!point) mapPoints.push((point = { id: place.id, name: t(place.name), lat: place.lat, lng: place.lng, jobs: [] }));
-      point.jobs.push({
-        href: `/boerse/auftrag/${r.id}`,
-        label: `${t(placeName(r.pickupPlaceId))} → ${t(placeName(r.dropoffPlaceId))}`,
-        note: `${f.dateTime(r.pickupAt)} · ${r.priceCents ? f.money(r.priceCents) : t("Preis offen")}`,
-      });
-    }
+  for (const r of rows) {
+    const place = getPlace(r.pickupPlaceId);
+    if (!place) continue;
+    let point = mapPoints.find((x) => x.id === place.id);
+    if (!point) mapPoints.push((point = { id: place.id, name: t(place.name), lat: place.lat, lng: place.lng, jobs: [] }));
+    point.jobs.push({
+      href: `/boerse/auftrag/${r.id}`,
+      label: `${t(placeName(r.pickupPlaceId))} → ${t(placeName(r.dropoffPlaceId))}`,
+      note: `${f.dateTime(r.pickupAt)} · ${r.priceCents ? f.money(r.priceCents) : t("Preis offen")}`,
+    });
   }
+  const mapRides: BoardMapRide[] = rows.map((r) => ({ id: r.id, path: roadRoute(r.pickupPlaceId, r.dropoffPlaceId) }));
   // Fahrtarten als Schnellwahl: zeigt, dass die Börse nicht nur im Winter Flughafenfahrten hat
   const kindHref = (kind?: string) => `/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => k !== "kind" && sp[k]).map((k) => [k, sp[k]!])), ...(kind ? { kind } : {}) }).toString()}`;
   const savedHref = `/boerse?${new URLSearchParams({ view: "markt", ...Object.fromEntries(QUERY_KEYS.filter((k) => k !== "saved" && sp[k]).map((k) => [k, sp[k]!])), ...(sp.saved ? {} : { saved: "1" }) }).toString()}`;
@@ -252,17 +251,16 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
           <SubmitButton className="link">{t("Bei neuen Aufträgen für diese Strecke benachrichtigen")}</SubmitButton>
         </form>
       )}
-      <section className="board-list">
+      <section className={rows.length === 0 ? "board-list" : `board-list board-split${showMap ? " show-map" : ""}`}>
         {(rows.length > 0 || active) && (
           <div className="head-row list-head">
             <h2>{rows.length === 1 ? t("1 offener Auftrag") : t("{n} offene Aufträge", { n: rows.length })}{sp.newOnly ? " " + t("aus den letzten 24 Stunden") : ""}</h2>
             <div className="inline">
               <label htmlFor="board-tools" className="tools-toggle">{t("Filter und Sortierung")}{activeCount > 0 && <span className="count">{activeCount}</span>}</label>
-              <Link href={`/boerse?${mapQuery}`} className="btn secondary">{t(showMap ? "Karte ausblenden" : "Karte")}</Link>
+              <Link href={`/boerse?${mapQuery}`} className="btn secondary map-toggle">{t(showMap ? "Karte ausblenden" : "Karte")}</Link>
             </div>
           </div>
         )}
-        {showMap && rows.length > 0 && <BoardMap points={mapPoints} label={t("Karte der offenen Aufträge")} />}
         {rows.length === 0 ? (
           active ? (
             <Empty>{t(sp.saved ? "Keine gemerkten Aufträge offen. Mit „Merken“ legen Sie Aufträge hier ab, vergebene verschwinden von selbst." : "Keine offenen Aufträge für diese Filter.")}</Empty>
@@ -283,7 +281,7 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
               const href = `/boerse/auftrag/${r.id}`;
               return (
                 <Ticket
-                  key={r.id} kind={r.kind} at={r.pickupAt} window={r.pickupWindowMinutes} from={r.pickupPlaceId} to={r.dropoffPlaceId} href={href}
+                  key={r.id} rideId={r.id} kind={r.kind} at={r.pickupAt} window={r.pickupWindowMinutes} from={r.pickupPlaceId} to={r.dropoffPlaceId} href={href}
                   tag={r.invitations[0]?.status === "PENDING" ? <span className="badge warn">{t("Direktanfrage")}</span> : null}
                   facts={<>
                     <Load passengers={r.passengers} luggage={r.luggage} ski={r.skiEquipment} />
@@ -304,6 +302,7 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
             })}
           </ul>
         )}
+        {rows.length > 0 && <BoardMap points={mapPoints} rides={mapRides} label={t("Karte der offenen Aufträge")} />}
       </section>
     </>
   );

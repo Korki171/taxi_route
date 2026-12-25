@@ -76,13 +76,13 @@ export function TrackLive({ token, initial, text, locale }: { token: string; ini
     g.clearLayers();
     const a: [number, number] = [v.pickup.lat, v.pickup.lng];
     const b: [number, number] = [v.dropoff.lat, v.dropoff.lng];
-    lf.polyline([a, b], { color: "#111", weight: 3, dashArray: "6 8", opacity: 0.7 }).addTo(g);
-    lf.circleMarker(a, { radius: 7, color: "#111", weight: 3, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(`${text.pickup}: ${v.pickup.name}`).addTo(g);
-    lf.circleMarker(b, { radius: 7, color: "#111", weight: 3, fillColor: "#111", fillOpacity: 1 }).bindTooltip(`${text.dropoff}: ${v.dropoff.name}`).addTo(g);
+    lf.polyline([a, b], { color: "#111111", weight: 3, dashArray: "6 8", opacity: 0.7 }).addTo(g);
+    lf.circleMarker(a, { radius: 7, color: "#111111", weight: 3, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(`${text.pickup}: ${v.pickup.name}`).addTo(g);
+    lf.circleMarker(b, { radius: 7, color: "#111111", weight: 3, fillColor: "#111111", fillOpacity: 1 }).bindTooltip(`${text.dropoff}: ${v.dropoff.name}`).addTo(g);
     const pts: [number, number][] = [a, b];
     if (v.position) {
       const p: [number, number] = [v.position.lat, v.position.lng];
-      lf.circleMarker(p, { radius: 11, color: "#111", weight: 3, fillColor: "#f5c518", fillOpacity: 1 }).bindTooltip(text.vehicle).addTo(g);
+      lf.circleMarker(p, { radius: 11, color: "#111111", weight: 3, fillColor: "#e3262b", fillOpacity: 1 }).bindTooltip(text.vehicle).addTo(g);
       pts.push(p);
     }
     m.fitBounds(lf.latLngBounds(pts), { padding: [36, 36], maxZoom: 13 });

@@ -10,6 +10,7 @@ export type NavItem = { href: string; label: string; icon: keyof typeof ICON };
 const ICON = {
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   orders: "M4 6h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4zM14 6v2m0 3v2m0 3v2",
+  chat: "M4 5h16v11H11l-5 4v-4H4z",
   car: "M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v2m10-2v2",
   org: "M5 20V4h9v16M14 9h5v11M3 20h18M8 8h3M8 12h3M8 16h3",
   admin: "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z",

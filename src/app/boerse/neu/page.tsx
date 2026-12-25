@@ -10,7 +10,7 @@ import { OrderFields } from "@/components/OrderFields";
 import { Flash, type SP } from "@/components/ui";
 import { RIDE_KIND_LABEL } from "@/lib/labels";
 import { actorCan } from "@/server/authz/context";
-import { listProviderDirectory } from "@/server/services/marketplace";
+import { listProviderDirectory, requestTemplate } from "@/server/services/marketplace";
 import { requireOrgActor } from "@/server/web";
 import { createTransferRequestAction } from "../../actions";
 import { getI18n } from "@/server/i18n";
@@ -26,18 +26,22 @@ export default async function NewRequestPage({ searchParams }: { searchParams: S
   const preselected = sp.partner ? [sp.partner] : [];
   const targeted = !!sp.partner || sp.gezielt === "1";
 
+  // ?vorlage=<id> übernimmt die Angaben eines eigenen Auftrags, &rueck=1 dreht die Strecke um.
+  const template = sp.vorlage ? await requestTemplate(actor, sp.vorlage, sp.rueck === "1") : null;
+
   return (
     <AppShell actor={actor}>
       <p className="back"><Link href="/boerse?view=meine">{t("← Eigene Aufträge")}</Link></p>
       <h1>{t("Transferauftrag einstellen")}</h1>
       <p className="sub">{t("Sichtbar für geprüfte Beförderungsunternehmen. Genaue Adressen und Fahrgastdaten sehen nur Sie und das Unternehmen, das den Auftrag erhält.")}</p>
       <Flash searchParams={sp} />
+      {template && <p className="flash">{t("Die Angaben kommen aus Ihrem früheren Auftrag. Bitte die Abholzeit eintragen und den Rest kurz prüfen.")}</p>}
       <form action={createTransferRequestAction} className="stack order-form">
         <OrderFields
-          values={{ kind: sp.kind && sp.kind in RIDE_KIND_LABEL ? (sp.kind as RideKind) : undefined, pickupPlaceId: sp.from, dropoffPlaceId: sp.to }}
-          price={sp.price}
-          priceRequired={!targeted}
-          open={targeted}
+          values={template ?? { kind: sp.kind && sp.kind in RIDE_KIND_LABEL ? (sp.kind as RideKind) : undefined, pickupPlaceId: sp.from, dropoffPlaceId: sp.to }}
+          price={template ? (template.priceCents ? (template.priceCents / 100).toFixed(2).replace(".", ",") : "") : sp.price}
+          priceRequired={template ? template.priceMode === "FIXED" : !targeted}
+          open={targeted || !!template}
         >
             <fieldset>
               <legend>{t("Wer sieht den Auftrag zuerst?")}</legend>

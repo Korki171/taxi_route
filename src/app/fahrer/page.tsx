@@ -260,7 +260,7 @@ async function CurrentTrip({ b, stepTimes }: { b: Trip; stepTimes: Partial<Recor
         <>
           <p className="now-label">{onBoard ? t("Ziel") : t("Abholung {time}", { time: f.time(r.pickupAt) })}{target.address ? ` · ${target.place}` : ""}</p>
           <p className="now-address">{target.address || target.place}</p>
-          <a href={navUrl(target.address, target.place)} target="_blank" rel="noreferrer" className="btn big dark">{t("Navigation öffnen")}</a>
+          <a href={navUrl(target.address, target.place)} target="_blank" rel="noreferrer" className="btn big">{t("Navigation öffnen")}</a>
           {!onBoard && r.flightNumber && (
             <a href={flightUrl(r.flightNumber)} target="_blank" rel="noreferrer" className="flight-link">
               {t("Flug {n}", { n: r.flightNumber })}{r.flightArrivalAt ? ` · ${t("Landung laut Plan {time}", { time: f.time(r.flightArrivalAt) })}` : ""} · <strong>{t("Live-Status prüfen")}</strong>

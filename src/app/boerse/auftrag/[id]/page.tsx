@@ -24,7 +24,9 @@ import {
 import { isCancelClosed, noShowAllowedFrom } from "@/lib/cancellation";
 import { splitHandoff } from "@/lib/handoff";
 import { formatCents } from "@/lib/money";
-import { placeName } from "@/lib/places";
+import { getPlace, placeName } from "@/lib/places";
+import { roadRoute } from "@/lib/road-routes";
+import { BoardMap } from "@/components/BoardMap";
 import { actorCan } from "@/server/authz/context";
 import { appUrl } from "@/server/email";
 import { AppError } from "@/server/errors";
@@ -128,6 +130,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   const giver = role === "requester" ? t("Ihr Unternehmen") : r.requesterOrg.name;
   const listedSplit = share > 0 && r.priceCents ? splitHandoff(r.priceCents, share) : null;
 
+  const ends = [r.pickupPlaceId, r.dropoffPlaceId].flatMap((p) => getPlace(p) ?? []).map((p) => ({ id: p.id, name: t(p.name), lat: p.lat, lng: p.lng, jobs: [] }));
+
   return (
     <AppShell actor={actor}>
       <p className="back">
@@ -148,7 +152,14 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           {role === "requester" && r.status === "OPEN" && openQuotes.length > 0 ? <Badge status="QUOTED">{t("Angebote erhalten")}</Badge> : <Badge status={r.status}>{t(TRANSFER_STATUS_LABEL[r.status])}</Badge>}
           {role === "market" && actorCan(actor, "jobs.accept") && <SaveButton requestId={r.id} saved={data.saved} />}
           {role === "requester" && r.status === "OPEN" && actorCan(actor, "transfers.request") && <Link href={`/boerse/auftrag/${r.id}/bearbeiten`} className="btn secondary">{t("Bearbeiten")}</Link>}
+          {role === "requester" && actorCan(actor, "transfers.request") && (
+            <>
+              <Link href={`/boerse/neu?vorlage=${r.id}`}>{t("Noch einmal einstellen")}</Link>
+              <Link href={`/boerse/neu?vorlage=${r.id}&rueck=1`}>{t("Rückfahrt einstellen")}</Link>
+            </>
+          )}
         </div>
+        <BoardMap points={ends} rides={[{ id: r.id, path: roadRoute(r.pickupPlaceId, r.dropoffPlaceId) }]} label={t("Karte der Strecke")} />
       </header>
       <Flash searchParams={sp} />
 

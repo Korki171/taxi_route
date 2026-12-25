@@ -27,6 +27,7 @@ export async function AppShell({ actor, children, narrow, path }: { actor: Actor
   if (actor.org && !isDriver) items.push({ href: "/dashboard", label: t("Übersicht"), icon: "home" });
   if (isAgencyOnly) items.push({ href: "/boerse?view=meine", label: t("Meine Aufträge"), icon: "orders" });
   else if (actorCan(actor, "jobs.accept") || actorCan(actor, "transfers.request")) items.push({ href: "/boerse", label: t("Börse"), icon: "orders" });
+  if (actor.org && !isDriver) items.push({ href: "/nachrichten", label: t("Nachrichten"), icon: "chat" });
   if (actorCan(actor, "fleet.manage")) items.push({ href: "/flotte", label: t("Flotte"), icon: "car" });
   if (isDriver) items.push({ href: "/fahrer", label: t("Meine Fahrten"), icon: "car" });
   if (actor.org && !isDriver) items.push({ href: "/organization", label: t("Unternehmen"), icon: "org" });

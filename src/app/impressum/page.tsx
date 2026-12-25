@@ -5,17 +5,12 @@ export const metadata = { title: "Impressum · Transferborsa" };
 export default function Impressum() {
   return (
     <LegalPage title="Impressum" path="/impressum">
-      <p>Angaben gemäß § 5 E-Commerce-Gesetz, § 14 Unternehmensgesetzbuch und § 25 Mediengesetz.</p>
+      <p>Angaben gemäß § 5 E-Commerce-Gesetz und § 25 Mediengesetz.</p>
       <dl className="kv">
-        <dt>Betreiber</dt><dd>[Firmenname bzw. Vor- und Nachname]</dd>
+        <dt>Betreiber</dt><dd>[Vor- und Nachname]</dd>
         <dt>Anschrift</dt><dd>[Straße Nr., PLZ Ort, Österreich]</dd>
         <dt>E-Mail</dt><dd>transferborsatirol@gmail.com</dd>
-        <dt>Telefon</dt><dd>[+43 …]</dd>
-        <dt>Rechtsform</dt><dd>[z. B. Einzelunternehmen oder GmbH]</dd>
-        <dt>Firmenbuch</dt><dd>[Firmenbuchnummer, Firmenbuchgericht, falls eingetragen]</dd>
-        <dt>UID-Nummer</dt><dd>[ATU…]</dd>
-        <dt>Gewerbe</dt><dd>[Gewerbewortlaut, zuständige Gewerbebehörde]</dd>
-        <dt>Kammer</dt><dd>[Wirtschaftskammer Tirol, Fachgruppe]</dd>
+        <dt>Gewerbe</dt><dd>Noch nicht angemeldet. Transferborsa ist im Aufbau.</dd>
       </dl>
       <h2>Blattlinie</h2>
       <p>Informationen über Transferborsa, eine Auftragsbörse für Personenbeförderung zwischen Unternehmen.</p>

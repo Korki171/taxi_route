@@ -17,16 +17,16 @@ export async function Stops({ from, to }: { from: string; to: string }) {
 }
 
 /**
- * Ein Auftrag als Fahrschein: farbiger Abriss mit Tag und Uhrzeit, Strecke mit zwei Halten, rechts Preis und Aktion.
+ * Ein Auftrag als Zeile: Tag und Uhrzeit, Strecke mit zwei Halten, rechts Preis und Aktion. Mit rideId zeigt die Karte daneben die Strecke.
  * Die Farbe steht für die Fahrtart; sie steht immer auch als Wort dabei.
  */
-export async function Ticket({ kind, at, window: win, from, to, href, facts, note, side, tag }: {
+export async function Ticket({ kind, at, window: win, from, to, href, facts, note, side, tag, rideId }: {
   kind: RideKind; at: Date; window?: number; from: string; to: string; href: string;
-  facts: React.ReactNode; note: React.ReactNode; side: React.ReactNode; tag?: React.ReactNode;
+  facts: React.ReactNode; note: React.ReactNode; side: React.ReactNode; tag?: React.ReactNode; rideId?: string;
 }) {
   const { t, f } = await getI18n();
   return (
-    <li className={`ticket k-${kind}`}>
+    <li className={`ticket k-${kind}`} data-ride={rideId}>
       <div className="tk-stub">
         <span className="tk-day">{f.day(at)}</span>
         <span className="tk-time">{f.time(at)}</span>

@@ -246,6 +246,24 @@ export async function createTransferRequest(actor: Actor | null, input: unknown)
   return created;
 }
 
+/**
+ * Eigener Auftrag als Vorlage für einen neuen, auf Wunsch in Gegenrichtung. Zeiten, Fahrgast und Referenz
+ * gehören zur alten Fahrt und bleiben weg, ebenso der Flug und die Abholhinweise bei der Rückfahrt.
+ */
+export async function requestTemplate(actor: Actor | null, requestId: string, back = false) {
+  requirePermission(actor, "transfers.request");
+  const r = await db.transferRequest.findFirst({
+    where: { id: requestId, requesterOrgId: actor.org.id },
+    select: {
+      kind: true, pickupPlaceId: true, dropoffPlaceId: true, pickupAddress: true, dropoffAddress: true, pickupWindowMinutes: true,
+      passengers: true, luggage: true, skiEquipment: true, specialLuggage: true, vehicleCategory: true, childSeats: true, requirements: true,
+      flightNumber: true, pickupNotes: true, priceMode: true, priceCents: true, handoffSharePercent: true, bookingTerms: true, cancellationTerms: true,
+    },
+  });
+  if (!r || !back) return r;
+  return { ...r, pickupPlaceId: r.dropoffPlaceId, dropoffPlaceId: r.pickupPlaceId, pickupAddress: r.dropoffAddress, dropoffAddress: r.pickupAddress, flightNumber: null, pickupNotes: null };
+}
+
 /** Sieht kein Anbieter vor der Vergabe oder ändert die Leistung nicht: abgegebene Angebote bleiben gültig. */
 const QUOTES_KEEP = new Set(["pickupAddress", "dropoffAddress", "pickupNotes", "quoteDeadline", "passenger"]);
 const CHANGED_BY_REQUESTER = "Der Auftrag wurde inzwischen geändert. Bitte prüfen Sie die Angaben noch einmal.";

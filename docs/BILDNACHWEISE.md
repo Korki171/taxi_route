@@ -1,8 +1,21 @@
 # Bildnachweise Startseite
 
-**Stand 2026-12-25:** Die Startseite nutzt vier Fotos: `welt/mathon-ischgl-winter.jpg` (KrauS, CC BY 3.0), `flughafen.webp` (Usien, CC BY-SA 3.0), `kufstein.webp` (Mb-tirol, CC BY-SA 3.0) und `innsbruck-hofgasse.jpg` (Leonhard Lenz, CC0, verkleinert aus `tirol/`). Die Nachweise mit Links stehen im Fuß (`CREDITS` in `src/components/landing/SiteFooter.tsx`). Wird ein weiteres Foto eingebaut, gehört es dort dazu.
+**Stand 2026-12-25:** Startseite, Preise und Anmeldung nutzen nur noch die Fotos in `public/landing/nacht/`. Alle stammen von Unsplash (Unsplash-Lizenz: frei, auch kommerziell, Namensnennung nicht nötig). Die Namen stehen trotzdem im Fuß (`CREDITS` in `src/components/landing/SiteFooter.tsx`). Wird ein Foto getauscht, beides mitpflegen.
 
-Alle Bilder in `public/landing/` sind frei verwendbar (auch kommerziell). Lizenzen mit Namensnennung (CC BY-SA) werden im Fuß der Startseite genannt. Beim Austausch eines Bildes diese Liste und den Fuß in `src/components/landing/Landing.tsx` mitpflegen.
+| Datei | Motiv | Urheber | Quelle |
+|---|---|---|---|
+| nacht/van.webp | Mercedes-Van mit Licht, freigestellt und aufgehellt | William G | https://unsplash.com/photos/PNW4oeltJGo |
+| nacht/cockpit.webp | Mercedes-Cockpit mit Navigationskarte | Dekler Ph | https://unsplash.com/photos/PH63jUkCU2M |
+| nacht/taxi-regen.webp | Taxi im Regen von hinten | Christian Lue | https://unsplash.com/photos/wPDCjEgsLJ0 |
+| nacht/taxischild.webp | Leuchtendes Taxischild (Anmeldung) | Christian Lue | https://unsplash.com/photos/szoEyPWupuE |
+| nacht/taxistand.webp | Zwei Taxis hintereinander | Lexi Anderson | https://unsplash.com/photos/G8wPrJyNqWQ |
+| nacht/dorf.webp | Verschneiter Ort bei Nacht | Daniel R. | https://unsplash.com/photos/2RilRUwg2jQ |
+
+Offen vor dem Livegang: Die Unsplash-Lizenz deckt keine Markenrechte ab. Auf `van.webp` und `cockpit.webp` ist der Mercedes-Stern groß zu sehen.
+
+## Ältere Bilder (derzeit nicht eingebaut)
+
+Alle Bilder in `public/landing/` sind frei verwendbar (auch kommerziell). Wird ein Bild mit Namensnennung (CC BY-SA) wieder eingebaut, gehört der Nachweis in den Fuß der Startseite.
 
 | Datei | Ort | Urheber | Lizenz | Quelle |
 |---|---|---|---|---|
