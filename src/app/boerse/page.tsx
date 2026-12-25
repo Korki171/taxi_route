@@ -67,7 +67,7 @@ const CHIP_HIDDEN = new Set(["neu"]);
 const FILTER_KEYS = ["from", "to", "radiusKm", "nearMe", "fromRegion", "toRegion", "country", "dateFrom", "dateTo", "vehicleCategory", "minPassengers", "maxPassengers", "maxPrice", "priceMode", "kind", "newOnly", "saved"];
 /** Bleibt beim Wechsel zwischen Fahrtarten, Karte und gemerkten Aufträgen erhalten, zählt aber nicht als Filter. */
 const QUERY_KEYS = [...FILTER_KEYS, "sort"];
-const SORT_LABEL = { pickup: "Abholung, früheste zuerst", newest: "Neueste zuerst", price_desc: "Preis, höchster zuerst", price_asc: "Preis, niedrigster zuerst" };
+const SORT_LABEL = { pickup: "Abholzeit", newest: "Neueste", price_desc: "Höchster Preis", price_asc: "Niedrigster Preis" };
 /** Ansichten, in denen von außen Neues dazukommt */
 const LIVE_VIEWS = new Set(["markt", "neu", "anfragen", "meine", "angebote"]);
 
@@ -281,7 +281,7 @@ async function MarketView({ actor, sp }: { actor: OrgActor; sp: Record<string, s
                       <td data-label={t("Fahrzeug")}>{r.vehicleCategory ? t(VEHICLE_LABEL[r.vehicleCategory]) : <span className="muted">{t("beliebig")}</span>}</td>
                       <td data-label={t("Auftraggeber")} className="org-cell">{r.requesterOrg.name}<span className="price-note">{r.requesterOrg.city} · {t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</span><Stars rating={stars.get(r.requesterOrg.id)} /></td>
                       <td className="num"><PriceCell mode={r.priceMode} cents={r.priceCents} share={r.handoffSharePercent} /></td>
-                      <td className="nowrap">{r.invitations[0]?.status === "PENDING" && <span className="badge warn">{t("Direktanfrage")}</span>}{mine ? <Badge status={mine.status}>{t("Ihr Angebot")} {f.money(mine.amountCents)}</Badge> : <Link href={`/boerse/auftrag/${r.id}`}>{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</Link>}<SaveButton requestId={r.id} saved={r.savedBy.length > 0} /></td>
+                      <td>{r.invitations[0]?.status === "PENDING" && <div><span className="badge warn">{t("Direktanfrage")}</span></div>}{mine ? <Badge status={mine.status}>{t("Ihr Angebot")} {f.money(mine.amountCents)}</Badge> : <Link href={`/boerse/auftrag/${r.id}`}>{r.priceMode === "FIXED" ? t("Übernehmen") : t("Angebot abgeben")}</Link>}<SaveButton requestId={r.id} saved={r.savedBy.length > 0} /></td>
                     </tr>
                   );
                 })}

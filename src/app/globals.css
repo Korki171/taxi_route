@@ -268,7 +268,7 @@ a.lang { color: var(--muted); font-size: 14px; }
 
 .filters { position: relative; display: grid; gap: 12px var(--gap); grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
 .filters label { font-size: 13px; color: var(--muted); font-weight: 500; }
-.filters .actions { display: flex; gap: 8px; }
+.filters .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* „Mehr Filter“ ist auf allen Bildschirmen eingeklappt */
 .filters .more { display: none; }
 .filters .more-check { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
@@ -280,7 +280,7 @@ a.lang { color: var(--muted); font-size: 14px; }
 .empty-state h2 { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--gap); }
 .chips a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; text-decoration: none; color: var(--muted); background: var(--neutral-bg); font-weight: 500; }
-.chips a[aria-current="page"] { color: var(--primary-ink); background: var(--primary); }
+.chips a[aria-current] { color: var(--primary-ink); background: var(--primary); }
 
 /* ---------- Formulare ---------- */
 form.stack, .stack { display: grid; gap: 16px; }

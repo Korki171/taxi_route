@@ -48,7 +48,7 @@ export async function OrderFields({ values: d, contact, price, priceRequired, op
       </section>
 
       <section className="card stack">
-        <label>{t("Festpreis in €")}<input name="price" inputMode="decimal" placeholder="180,00" required={priceRequired} defaultValue={price} /></label>
+        <label>{t(d.priceMode === "NEGOTIABLE" ? "Richtpreis in €" : "Festpreis in €")}<input name="price" inputMode="decimal" placeholder="180,00" required={priceRequired} defaultValue={price} /></label>
         <RouteGuide text={{ line: t("Etwa {km} km, {time} Fahrzeit. Üblich sind rund € {low} bis € {high}."), hint: t("Schätzung aus der Entfernung, ohne Maut und Wartezeit.") }} />
         <p className="price-note">{t("Das erste geprüfte Unternehmen kann den Auftrag direkt zu diesem Preis übernehmen. Die Abrechnung läuft direkt zwischen den Unternehmen.")}</p>
       </section>
