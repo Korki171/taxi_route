@@ -10,6 +10,7 @@ export async function SectionTabs({ actor, area, current }: { actor: OrgActor; a
     : [
         { href: "/organization", label: t("Firmendaten") },
         { href: "/organization/members", label: t("Team") },
+        ...(actorCan(actor, "org.update") && actorCan(actor, "transfers.request") ? [{ href: "/organization/bestelllinks", label: t("Bestelllinks") }] : []),
         // Reine Auftraggeber brauchen keine Konzessionsnachweise
         ...(actorCan(actor, "documents.read") && (actorCan(actor, "jobs.accept") || !actorCan(actor, "transfers.request")) ? [{ href: "/organization/documents", label: t("Nachweise") }] : []),
       ];

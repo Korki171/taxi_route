@@ -32,8 +32,8 @@ Optionales kommt hinter „Weitere Angaben“, und Funktionen werden versteckt o
    (`.github/workflows/weitergabe.yml`). Offen: nativer Push über die Fahrer-App, SMS/WhatsApp nur bei Bedarf.
 3. **Einstieg in 2 Minuten.** Registrierung von 14 auf etwa 6 Pflichtfelder, Konzession und Versicherung
    später nachreichen. Navigation für Taxibetriebe von 8 auf 4 Punkte.
-4. **Hotels bestellen ohne Konto.** Einfaches Bestellformular bzw. ein fester Link pro Hotel/Reisebüro, ohne
-   Login. Der Auftrag landet in der Börse, die Bestätigung geht per E-Mail mit PDF.
+4. **Hotels bestellen ohne Konto.** (umgesetzt) Fester Link mit QR-Code unter „Unternehmen → Bestelllinks“, ohne
+   Login. Der Auftrag landet in der Börse, die Bestätigung geht per E-Mail mit Link zum Live-Status (noch ohne PDF).
 5. **Nutzen auch ohne volle Börse.** Fahrer-App, Live-Karte und PDF-Bestätigungen im Onboarding und auf der
    Startseite nach vorne stellen („deine Disposition, dazu die Börse“), damit sich das Abo auch in ruhigen
    Wochen lohnt.

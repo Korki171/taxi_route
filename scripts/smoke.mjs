@@ -8,7 +8,7 @@ const checks = [
   ["/", 200, "Transferborsa"], ["/preise", 200, "Transferborsa"], ["/login", 200, 'name="password"'], ["/register", 200, "<form"],
   ["/impressum", 200], ["/datenschutz", 200], ["/nutzungsbedingungen", 200],
   ["/robots.txt", 200, "Sitemap:"], ["/sitemap.xml", 200, "/preise"], ["/opengraph-image", 200], ["/api/health", 200, '"ok":true'],
-  ["/gibt-es-nicht", 404],
+  ["/gibt-es-nicht", 404], ["/bestellen/ungueltig", 404],
   // Ohne Anmeldung kommt niemand hinein
   ["/dashboard", 307], ["/boerse", 307], ["/admin", 307], ["/konto", 307], ["/api/fleet/live", 401],
 ];

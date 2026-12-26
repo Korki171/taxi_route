@@ -312,6 +312,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             <dt>{t("Unternehmen")}</dt><dd>{r.requesterOrg.name}, {r.requesterOrg.city} <Badge status="VERIFIED">{t(r.requesterOrg.type === "TRANSPORT_COMPANY" ? "Konzession geprüft" : "geprüft")}</Badge> <Stars rating={stars.get(r.requesterOrg.id)} /></dd>
             {r.requesterOrg.email && <><dt>{t("E-Mail")}</dt><dd>{r.requesterOrg.email}</dd></>}
             {r.requesterOrg.phone && <><dt>{t("Telefon")}</dt><dd>{r.requesterOrg.phone}</dd></>}
+            {role === "requester" && r.orderLink && <><dt>{t("Bestellt über")}</dt><dd>{r.orderLink.label}</dd></>}
             {r.clientReference && <><dt>{t("Ihre Referenz")}</dt><dd>{r.clientReference}</dd></>}
           </dl>
           {role === "market" && <p className="price-note">{t("Adressen, Abholhinweise und Fahrgastdaten werden erst nach der verbindlichen Vergabe sichtbar.")}</p>}

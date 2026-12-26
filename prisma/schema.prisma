@@ -262,6 +262,7 @@ model Organization {
   tenderBids        TenderBid[]
   savedRequests     SavedRequest[]
   notifications     Notification[]
+  orderLinks        OrderLink[]
 }
 
 /// Sperrliste: gesperrte Unternehmen sehen keine Aufträge dieses Unternehmens.
@@ -554,8 +555,36 @@ model TransferRequest {
   savedBy           SavedRequest[]
   notifications     Notification[]
 
+  /// Gesetzt, wenn ohne Anmeldung über einen Bestelllink bestellt wurde
+  orderLinkId String?
+  orderLink   OrderLink? @relation(fields: [orderLinkId], references: [id], onDelete: SetNull)
+
   @@index([status, pickupAt])
   @@index([requesterOrgId])
+  @@index([orderLinkId])
+}
+
+/// Fester Bestelllink, z. B. für die Rezeption eines Hotels: bestellen ohne Anmeldung (/bestellen/…).
+/// Auftraggeber bleibt das Unternehmen, dem der Link gehört.
+model OrderLink {
+  id          String            @id @default(cuid())
+  orgId       String
+  org         Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdById String
+  /// Name auf dem Formular, z. B. „Hotel Post, Rezeption“
+  label       String
+  /// Ort und Adresse, von denen oder zu denen gefahren wird
+  placeId     String
+  address     String
+  /// Bestätigungen gehen nur an diese Adresse, nie an eine im Formular eingetippte
+  email       String
+  audience    Audience          @default(MARKET)
+  token       String            @unique @default(dbgenerated("replace((gen_random_uuid())::text, '-'::text, ''::text)"))
+  revokedAt   DateTime?
+  createdAt   DateTime          @default(now())
+  requests    TransferRequest[]
+
+  @@index([orgId])
 }
 
 /// Von einem Unternehmen gemerkter Börsenauftrag
