@@ -24,6 +24,7 @@ import {
 } from "@/server/services/members";
 import { addLocation, removeLocation, requestCapabilityReview, updateOrganizationProfile, updateTransportProfile } from "@/server/services/organizations";
 import { confirmEmail, deleteAccount, sendEmailVerification } from "@/server/services/account";
+import { createOrderLink, orderViaLink, revokeOrderLink } from "@/server/services/order-links";
 import { registerOrganization, registerQuick } from "@/server/services/registration";
 import { createVehicle, publishCapacity, setCapacityStatus, setVehicleActive } from "@/server/services/fleet";
 import { assignBooking } from "@/server/services/dispatch";
@@ -392,6 +393,34 @@ export async function createTransferRequestAction(fd: FormData) {
     if (all.length > 1) return withParam("/boerse?view=meine", "ok", "Serie veröffentlicht. Jede Fahrt steht hier als eigener Auftrag.");
     const req = all[0];
     return withParam(`/boerse/auftrag/${req.id}`, "ok", req.visibility === "INVITED" ? "Anfrage an die ausgewählten Unternehmen geschickt." : "Auftrag veröffentlicht.");
+  });
+}
+
+/** Bestellung ohne Anmeldung über den festen Link eines Unternehmens. */
+export async function orderViaLinkAction(token: string, fd: FormData) {
+  await runAction(`/bestellen/${token}`, async () => {
+    const ip = await clientIp();
+    if (ip) await rateLimit(`orderlink:ip:${ip}`, 20, 60);
+    const ref = await orderViaLink(token, {
+      ...formObject(fd, ["direction", "placeId", "address", "passengers", "luggage", "skiEquipment", "childSeats", "flightNumber", "passengerName", "passengerPhone", "clientReference", "pickupNotes"]),
+      pickupAt: localDate(fd, "pickupAt"),
+      priceCents: cents(fd, "price"),
+    });
+    return withParam(`/bestellen/${token}`, "ref", ref);
+  });
+}
+
+export async function createOrderLinkAction(fd: FormData) {
+  await runAction("/organization/bestelllinks", async () => {
+    await createOrderLink(await getActor(), formObject(fd, ["label", "placeId", "address", "email", "audience"]));
+    return withParam("/organization/bestelllinks", "ok", "Bestelllink angelegt.");
+  });
+}
+
+export async function revokeOrderLinkAction(fd: FormData) {
+  await runAction("/organization/bestelllinks", async () => {
+    await revokeOrderLink(await getActor(), str(fd, "id"));
+    return withParam("/organization/bestelllinks", "ok", "Der Bestelllink nimmt keine Bestellungen mehr an.");
   });
 }
 

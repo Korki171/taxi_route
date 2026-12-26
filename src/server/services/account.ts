@@ -84,6 +84,7 @@ export async function deleteAccount(actor: Actor | null, input: unknown) {
       await tx.verificationDocument.deleteMany({ where: { organizationId: orgId } });
       await tx.invitation.deleteMany({ where: { organizationId: orgId } });
       await tx.partnerLink.deleteMany({ where: { OR: [{ orgId }, { partnerOrgId: orgId }] } });
+      await tx.orderLink.deleteMany({ where: { orgId } });
       await tx.jobAlert.deleteMany({ where: { organizationId: orgId } });
       await tx.savedRequest.deleteMany({ where: { orgId } });
       await tx.notification.deleteMany({ where: { orgId } });

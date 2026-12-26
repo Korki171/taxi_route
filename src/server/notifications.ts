@@ -179,6 +179,33 @@ export async function notifyQuoteSubmitted(quoteId: string) {
   ]);
 }
 
+/**
+ * E-Mail an die Stelle, die über einen Bestelllink bestellt hat (z. B. die Rezeption). Sie hat kein Konto,
+ * darum führt der Link zum Live-Status statt in die App. Ist es dieselbe Adresse wie beim Unternehmen, reicht dessen E-Mail.
+ */
+async function mailOrderer(requestId: string, subject: string, lines: string[], vars: Record<string, string | number> = {}) {
+  const r = await db.transferRequest.findUniqueOrThrow({ where: { id: requestId }, include: { orderLink: true, booking: { select: { trackToken: true, status: true } }, requesterOrg: { select: { ...orgSelect, phone: true } } } });
+  if (!r.orderLink || r.orderLink.email.toLowerCase() === r.requesterOrg.email.toLowerCase()) return;
+  const n = note(r.requesterOrg, r, subject, [...lines, "Änderung oder Storno: bitte bei {owner} melden, {ownerPhone}."], { vars: { ...vars, owner: r.requesterOrg.name, ownerPhone: r.requesterOrg.phone } });
+  const track = r.booking?.status === "CONFIRMED" ? appUrl(`/t/${r.booking.trackToken}`) : "";
+  await sendAll([{ ...n.email!, to: r.orderLink.email, text: n.email!.text.replace(appUrl(`/boerse/auftrag/${r.id}`), track) }]);
+}
+
+/** Bestellung über einen Bestelllink: an das Unternehmen, dem der Link gehört, und als Eingangsbestätigung an die Besteller. */
+export async function notifyLinkOrder(requestId: string) {
+  const r = await db.transferRequest.findUniqueOrThrow({ where: { id: requestId }, include: { requesterOrg: { select: orgSelect }, orderLink: true } });
+  await deliver([
+    note(r.requesterOrg, r, "Bestellung {ref} über {link}", [
+      "{link} hat {route} bestellt, Abholung {pickup}, {pax} Personen.",
+      r.priceMode === "FIXED" ? "Preis laut Bestellung: {price}." : "Ohne Preis bestellt: Bitte wählen Sie ein Angebot aus, sobald eines da ist.",
+    ], { vars: { link: r.orderLink?.label ?? "", pax: r.passengers, price: r.priceCents ? formatCents(r.priceCents) : "–" } }),
+  ]);
+  await mailOrderer(requestId, "Bestellung {ref} eingegangen", [
+    "Ihre Bestellung ist eingegangen: {route}, Abholung {pickup}.",
+    "Das ist noch keine Zusage. Sie bekommen eine E-Mail, sobald ein Unternehmen die Fahrt übernimmt.",
+  ]);
+}
+
 /** Verbindliche Buchung: an beide Seiten. */
 export async function notifyBooked(bookingId: string) {
   const b = await db.booking.findUniqueOrThrow({
@@ -201,6 +228,7 @@ export async function notifyBooked(bookingId: string) {
       ...(hasShare ? ["Ihr Abgabe-Anteil: {shareAmount} ({share} %). {provider} erhält {net}."] : []),
     ], { vars }),
   ]);
+  await mailOrderer(b.requestId, "Fahrt {ref} ist bestätigt", ["{provider} fährt {route} am {pickup}. Den Live-Status sehen Sie über den Link unten."], { provider: b.providerOrg.name });
 }
 
 const STATUS_WORD: Record<string, string> = {
@@ -245,6 +273,7 @@ export async function notifyBookingStatus(bookingId: string, eventType: string, 
       },
     }),
   ]);
+  if (eventType === "booking.cancelled") await mailOrderer(b.requestId, "Fahrt {ref} wurde storniert", ["Die Fahrt {route} am {pickup} findet so nicht statt."]);
 }
 
 export const MESSAGE_TITLE = "Neue Nachricht zu {ref}";
@@ -271,6 +300,7 @@ export async function notifyBookingReturned(requestId: string, providerOrgId: st
       "Begründung: {note}",
     ], { vars: { actor: provider.name, note: reason } }),
   ]);
+  await mailOrderer(requestId, "Fahrt {ref} ist wieder offen", ["Das Unternehmen kann {route} am {pickup} doch nicht fahren. Wir suchen ein neues und melden uns, sobald eines übernimmt."]);
 }
 
 /** Geänderter Auftrag: an die Unternehmen, deren Angebot dadurch hinfällig ist. */
@@ -295,6 +325,7 @@ export async function notifyRequestCancelled(requestId: string) {
       "Der Auftraggeber hat {route} ({pickup}) zurückgezogen. Ihr Angebot ist damit hinfällig.",
     ])),
   );
+  await mailOrderer(requestId, "Fahrt {ref} wurde storniert", ["Die Fahrt {route} am {pickup} findet so nicht statt."]);
 }
 
 /** Die Disposition hat einem Fahrer eine Fahrt zugewiesen: Mitteilung nur an dessen Geräte (keine E-Mail). */

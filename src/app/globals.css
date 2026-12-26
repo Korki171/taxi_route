@@ -957,3 +957,9 @@ ol.week li.free-day .week-n { color: var(--ok); font-weight: 600; }
 /* Hinweis: E-Mail-Adresse noch nicht bestätigt */
 .verify { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; background: var(--warn-bg); color: var(--warn); }
 .verify button.link { color: inherit; }
+
+/* Bestelllink: QR-Code neben den Angaben, am Handy darüber */
+.order-link { display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: start; }
+.order-link > img { background: #fff; }
+.order-link > .stack { flex: 1 1 300px; min-width: 0; }
+.order-url { overflow-wrap: anywhere; }

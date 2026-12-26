@@ -223,12 +223,12 @@ export function seriesOffsets(first: Date, repeat: z.infer<typeof seriesSchema>[
   return days;
 }
 
-export async function createTransferRequest(actor: Actor | null, input: unknown) {
-  return (await createTransferSeries(actor, input))[0];
+export async function createTransferRequest(actor: Actor | null, input: unknown, orderLinkId?: string) {
+  return (await createTransferSeries(actor, input, orderLinkId))[0];
 }
 
 /** Auftrag einstellen, auf Wunsch als Serie: jede Fahrt ist danach ein eigener Auftrag. Alle oder keine werden angelegt. */
-export async function createTransferSeries(actor: Actor | null, input: unknown) {
+export async function createTransferSeries(actor: Actor | null, input: unknown, orderLinkId?: string) {
   requirePermission(actor, "transfers.request");
   const d = parse(transferRequestSchema, input);
   const series = parse(seriesSchema, input);
@@ -247,6 +247,7 @@ export async function createTransferSeries(actor: Actor | null, input: unknown) 
       data: {
         requesterOrgId: actor.org.id,
         createdById: actor.userId,
+        orderLinkId,
         ...requestFields(d),
         pickupAt: addDays(d.pickupAt, days),
         flightArrivalAt: d.flightArrivalAt ? addDays(d.flightArrivalAt, days) : null,
@@ -577,6 +578,7 @@ export async function getTransferRequest(actor: Actor | null, requestId: string)
   const req = await db.transferRequest.findUnique({
     where: { id: requestId },
     include: {
+      orderLink: { select: { label: true } },
       requesterOrg: { select: { id: true, name: true, city: true, type: true, email: true, phone: true } },
       booking: { include: { providerOrg: { select: { id: true, name: true, city: true, email: true, phone: true } }, vehicle: true, driver: { select: { name: true } } } },
     },

@@ -175,6 +175,5 @@ Jeder Push auf `main` wird automatisch deployt, Pull Requests bekommen eine Vors
 
 ## Roadmap
 
-Was als Nächstes kommt (Teilen-Link für WhatsApp, schnellere Übernahme, kürzere Registrierung, Bestellen ohne
-Konto für Hotels, native Fahrer-App mit Push und Hintergrund-GPS, Preisgarantie) steht mit Begründung und
+Was als Nächstes kommt (Teilen-Link für WhatsApp, schnellere Übernahme, kürzere Registrierung, native Fahrer-App mit Push und Hintergrund-GPS, Preisgarantie) steht mit Begründung und
 Reihenfolge in [`docs/ROADMAP.md`](docs/ROADMAP.md). Vor größeren Änderungen bitte dort nachlesen.

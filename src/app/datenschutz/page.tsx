@@ -24,6 +24,12 @@ export default function Datenschutz() {
           Fahrten (Art. 6 Abs. 1 lit. b DSGVO).
         </li>
         <li>
+          <strong>Bestelllinks:</strong> Unternehmen können einen festen Link für Bestellungen ohne Anmeldung anlegen, zum
+          Beispiel für eine Rezeption. Wir verarbeiten dabei die Angaben aus dem Formular, die beim Link hinterlegte
+          E-Mail-Adresse für Bestätigungen und die IP-Adresse (höchstens 24 Stunden, zum Schutz vor Missbrauch). Zweck:
+          Vermittlung der bestellten Fahrt (Art. 6 Abs. 1 lit. b und f DSGVO).
+        </li>
+        <li>
           <strong>Sicherheit:</strong> Protokoll wichtiger Aktionen, Anmeldeversuche je E-Mail und IP-Adresse (höchstens 24
           Stunden). Zweck: Schutz vor Missbrauch (Art. 6 Abs. 1 lit. f DSGVO).
         </li>
